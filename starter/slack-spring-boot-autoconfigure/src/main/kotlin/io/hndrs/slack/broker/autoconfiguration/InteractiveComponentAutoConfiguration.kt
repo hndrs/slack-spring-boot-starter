@@ -1,6 +1,6 @@
 package io.hndrs.slack.broker.autoconfiguration
 
-import io.hndrs.slack.broker.autoconfiguration.credentials.CredentialsProvider
+import io.hndrs.slack.broker.autoconfiguration.credentials.SlackSigningSecret
 import io.hndrs.slack.broker.interactive.BlockActionReceiver
 import io.hndrs.slack.broker.interactive.InteractiveComponentBroker
 import io.hndrs.slack.broker.interactive.InteractivePayloadResolver
@@ -13,9 +13,9 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 
 @AutoConfiguration
-open class InteractiveComponentAutoConfiguration(private val credentials: CredentialsProvider) : WebMvcConfigurer {
+open class InteractiveComponentAutoConfiguration(private val signingSecret: SlackSigningSecret) : WebMvcConfigurer {
     override fun addArgumentResolvers(resolvers: MutableList<HandlerMethodArgumentResolver>) {
-        resolvers.add(InteractivePayloadResolver(credentials.applicationCredentials().signingSecret))
+        resolvers.add(InteractivePayloadResolver(signingSecret.value))
     }
 
     @Bean

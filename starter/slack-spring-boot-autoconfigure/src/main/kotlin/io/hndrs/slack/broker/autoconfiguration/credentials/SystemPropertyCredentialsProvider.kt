@@ -5,6 +5,9 @@ package io.hndrs.slack.broker.autoconfiguration.credentials
  */
 class SystemPropertyCredentialsProvider : CredentialsProvider {
 
+    override fun signingSecret(): String = System.getProperty("$APPLICATION_PROPERTY_PREFIX.signing-secret")?.trim()
+        ?: throw ApplicationCredentialsException("Missing system property slack.application.signing-secret")
+
     override fun applicationCredentials(): ApplicationCredentials {
         val clientId = System.getProperty("$APPLICATION_PROPERTY_PREFIX.client-id")?.trim()
         val clientSecret = System.getProperty("$APPLICATION_PROPERTY_PREFIX.client-secret")?.trim()

@@ -31,11 +31,11 @@ interface EventHandler {
 
     /**
      * Method that determines if an exception in this receiver should be thrown
-     * Returning true stops event dispatch and propagates the exception.
+     * Return false only for best-effort handlers whose failure should be acknowledged.
      *
      * @param exception the exception that occurred
      */
-    fun shouldThrowException(exception: Exception): Boolean = false
+    fun shouldThrowException(exception: Exception): Boolean = true
 
     /**
      * receivers will be sorted ascending by this order

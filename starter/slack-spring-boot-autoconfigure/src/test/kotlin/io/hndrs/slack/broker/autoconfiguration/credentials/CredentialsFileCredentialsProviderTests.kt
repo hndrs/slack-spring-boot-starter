@@ -70,7 +70,8 @@ class CredentialsFileCredentialsProviderTests {
             Charset.forName("UTF-8")
         )
 
-        // test and assert
+        // The file is sufficient for signing, but incomplete for OAuth.
+        Assertions.assertEquals(signingSecret, CredentialsFileCredentialsProvider().signingSecret())
         Assertions.assertThrows(ApplicationCredentialsException::class.java) {
             CredentialsFileCredentialsProvider().applicationCredentials()
         }
@@ -86,7 +87,6 @@ class CredentialsFileCredentialsProviderTests {
 
         val property = System.getProperty("user.home")
         System.clearProperty("user.home")
-        // test and assert
         Assertions.assertThrows(ApplicationCredentialsException::class.java) {
             CredentialsFileCredentialsProvider().applicationCredentials()
         }

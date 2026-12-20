@@ -1,84 +1,53 @@
 package io.hndrs.slack.broker.store.team
 
 import com.fasterxml.jackson.annotation.JsonProperty
+import io.hndrs.slack.broker.util.JacksonDataClass
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.module.kotlin.readValue
-import io.hndrs.slack.broker.util.JacksonDataClass
-import org.apache.commons.io.FileUtils
-import org.slf4j.LoggerFactory
-import java.io.File
-import java.nio.charset.Charset
 
-/**
- * Default implementation of a local TeamStore
- * This implementation is meant for develop environments
- */
+/** Development-only, single-process storage. Tokens are written in plaintext. */
 class FileTeamStore : TeamStore {
+    private val file = dataFile()
 
-    /**
-     * File should be already present.
-     * Creates the file in case it is missing
-     */
     init {
-        if (!dataFile().exists()) {
-            LOG.info("Did not find team-file under ${dataFile().absolutePath}. Attempting to create it")
-            dataFile().parentFile.mkdirs()
-            dataFile().createNewFile()
-            objectMapper.writeValue(dataFile(), listOf<LocalTeam>())
-            LOG.info("$fileName successfully created under ${dataFile().absolutePath}")
-        } else if (dataFile().exists() && dataFile().isFile) {
-            LOG.info("$fileName found")
-            if (dataFile().length() == 0L) {
-                LOG.info("File is empty, initializing with emtpty array")
-                objectMapper.writeValue(dataFile(), listOf<LocalTeam>())
-            }
-        } else {
-            LOG.error("Could not create file")
-            error("$fileName seems to be a directory")
+        synchronized(lock) {
+            file.parentFile.mkdirs()
+            check(!file.exists() || file.isFile) { "$fileName must be a regular file" }
+            if (file.length() == 0L) save(emptyList())
         }
     }
 
-    /**
-     * Operations on the local file
-     */
-    override fun findById(id: String): Team {
-        val localTeams: List<LocalTeam> = objectMapper.readValue(dataFile())
+    // Older versions appended reinstallations. The latest record for each workspace wins.
+    private fun load() = objectMapper.readValue<List<LocalTeam>>(file).associateBy { it.teamId }
 
-        // Find the team with the given id in the list that was retrieved from the file
-        val team = localTeams.find { it.teamId == id } ?: throw TeamNotFoundException("Team $id not found.")
-
-        return Team(
-            teamId = team.teamId,
-            teamName = team.teamName,
-            accessToken = team.accessToken
-        )
-    }
-
-    override fun put(team: Team) {
-        LOG.info("Storing Slack team {}", team.teamId)
-        val file = dataFile()
-
-        val origin: List<LocalTeam> = objectMapper.readValue(file)
-
-        // Build an Object out of the team that is given in via parameter
-        val localTeam = LocalTeam(
-            teamId = team.teamId,
-            teamName = team.teamName,
-            accessToken = team.accessToken
-        )
-
-        val result = origin.plus(localTeam)
-        FileUtils.write(file, objectMapper.writeValueAsString(result), Charset.forName("UTF-8"))
-    }
-
-    override fun removeById(id: String) {
-        val origin: List<LocalTeam> = objectMapper.readValue(dataFile())
-
-        val teamToRemove = origin.find { it.teamId == id }
-
-        teamToRemove?.let {
-            objectMapper.writeValue(dataFile(), origin.minus(it))
+    private fun save(teams: Collection<LocalTeam>) {
+        val temp = Files.createTempFile(file.parentFile.toPath(), fileName, ".tmp")
+        try {
+            objectMapper.writeValue(temp.toFile(), teams)
+            Files.move(temp, file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(temp)
         }
+    }
+
+    override fun findById(id: String): Team = synchronized(lock) {
+        val team = load()[id] ?: throw TeamNotFoundException("Team $id not found.")
+        Team(team.teamId, team.teamName, team.accessToken)
+    }
+
+    override fun put(team: Team) = synchronized(lock) {
+        val updated = load().toMutableMap()
+        updated[team.teamId] = LocalTeam(team.teamId, team.teamName, team.accessToken)
+        save(updated.values)
+    }
+
+    override fun removeById(id: String) = synchronized(lock) {
+        val updated = load().toMutableMap()
+        if (updated.remove(id) != null) save(updated.values)
     }
 
     /**
@@ -103,7 +72,7 @@ class FileTeamStore : TeamStore {
 
     companion object {
 
-        private val LOG = LoggerFactory.getLogger(FileTeamStore::class.java)
+        private val lock = Any()
 
         private const val fileName = "team-store.json"
         private val objectMapper = ObjectMapper()

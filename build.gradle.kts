@@ -73,9 +73,7 @@ subprojects {
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
         systemProperty("user.home", temporaryDir.absolutePath)
-        environment("SLACK_APP_CLIENT_ID", "test-clientId")
-        environment("SLACK_APP_CLIENT_SECRET", "test-clientSecret")
-        environment("SLACK_APP_SIGNING_SECRET", "test-signingSecret")
+        environment.keys.removeAll { it.startsWith("SLACK_APP_") || it.startsWith("SLACK_APPLICATION_") }
     }
     tasks.withType<JacocoReport>().configureEach {
         reports.xml.required.set(true)

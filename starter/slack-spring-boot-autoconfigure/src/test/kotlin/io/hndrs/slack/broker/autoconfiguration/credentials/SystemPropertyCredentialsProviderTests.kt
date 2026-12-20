@@ -20,7 +20,7 @@ class SystemPropertyCredentialsProviderTests {
         System.setProperty("slack.application.client-secret", clientSecret)
         System.setProperty("slack.application.signing-secret", signingSecret)
 
-        // test
+        Assertions.assertEquals(signingSecret, SystemPropertyCredentialsProvider().signingSecret())
         val applicationCredentials = SystemPropertyCredentialsProvider()
             .applicationCredentials()
 

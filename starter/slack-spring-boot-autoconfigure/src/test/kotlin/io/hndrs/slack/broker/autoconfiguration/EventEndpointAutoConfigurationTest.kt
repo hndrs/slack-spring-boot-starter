@@ -19,6 +19,7 @@ class EventEndpointAutoConfigurationTest {
     @Test
     fun `event endpoint registered`() {
         WebApplicationContextRunner()
+            .withPropertyValues("slack.application.signing-secret=test")
             .withBean(InMemoryTeamStore::class.java)
             .withBean(InMemoryEventStore::class.java)
             .withConfiguration(
@@ -35,6 +36,7 @@ class EventEndpointAutoConfigurationTest {
     @Test
     fun `required argument resolver is registered`() {
         WebApplicationContextRunner()
+            .withPropertyValues("slack.application.signing-secret=test")
             .withBean(InMemoryTeamStore::class.java)
             .withBean(InMemoryEventStore::class.java)
             .withConfiguration(

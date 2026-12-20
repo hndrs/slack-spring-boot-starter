@@ -1,6 +1,6 @@
 package io.hndrs.slack.broker.autoconfiguration
 
-import io.hndrs.slack.broker.autoconfiguration.credentials.CredentialsProvider
+import io.hndrs.slack.broker.autoconfiguration.credentials.SlackSigningSecret
 import io.hndrs.slack.broker.event.EventHandler
 import io.hndrs.slack.broker.event.http.EventArgumentResolver
 import io.hndrs.slack.broker.event.http.EventEndpoint
@@ -13,11 +13,11 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 
 @AutoConfiguration
 open class EventEndpointAutoConfiguration(
-    private val credentialsProvider: CredentialsProvider,
+    private val signingSecret: SlackSigningSecret,
 ) : WebMvcConfigurer {
 
     override fun addArgumentResolvers(resolvers: MutableList<HandlerMethodArgumentResolver>) {
-        resolvers.add(EventArgumentResolver(credentialsProvider.applicationCredentials().signingSecret))
+        resolvers.add(EventArgumentResolver(signingSecret.value))
     }
 
     /**

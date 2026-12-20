@@ -19,6 +19,7 @@ class CommandEndpointAutoConfigurationTest {
     @Test
     fun `command endpoint registered`() {
         WebApplicationContextRunner()
+            .withPropertyValues("slack.application.signing-secret=test")
             .withBean(InMemoryTeamStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
@@ -34,6 +35,7 @@ class CommandEndpointAutoConfigurationTest {
     @Test
     fun `default unknown command handler enabled`() {
         WebApplicationContextRunner()
+            .withPropertyValues("slack.application.signing-secret=test")
             .withBean(InMemoryTeamStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
@@ -49,6 +51,7 @@ class CommandEndpointAutoConfigurationTest {
     @Test
     fun `default unknown command handler disabled`() {
         WebApplicationContextRunner()
+            .withPropertyValues("slack.application.signing-secret=test")
             .withBean(InMemoryTeamStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
@@ -67,6 +70,7 @@ class CommandEndpointAutoConfigurationTest {
     @Test
     fun `required argument resolver is registered`() {
         WebApplicationContextRunner()
+            .withPropertyValues("slack.application.signing-secret=test")
             .withBean(InMemoryTeamStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(

@@ -17,6 +17,6 @@ class CredentialsFailureAnalyzer : AbstractFailureAnalyzer<BeanInstantiationExce
     companion object {
         private const val DESCRIPTION = "Could not resolve slack app credentials"
 
-        private const val ACTION = "Consider setting the credentials"
+        private const val ACTION = "Set slack.application.signing-secret for Slack requests. OAuth also requires client-id and client-secret."
     }
 }

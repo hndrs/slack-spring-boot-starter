@@ -1,34 +1,29 @@
 package io.hndrs.slack.broker.autoconfiguration.credentials
 
 import java.io.File
-import java.io.FileInputStream
-import java.util.*
+import java.util.Properties
 
 /**
  * [CredentialsProvider] that fetches the Credentials from a file
  */
 class CredentialsFileCredentialsProvider : CredentialsProvider {
 
+    override fun signingSecret(): String = readProperties().getProperty(SLACK_APP_SIGNING_SECRET_VAR)?.trim()
+        ?: throw ApplicationCredentialsException("No signing secret in ~/.slack/credentials")
+
     override fun applicationCredentials(): ApplicationCredentials {
-        val credentialsFile = File(profileDirectory(), CREDENTIALS_PROFILE_FILE_NAME)
-        if (credentialsFile.exists() && credentialsFile.isFile) {
-            val credentialsProperties = Properties()
-            FileInputStream(credentialsFile).use { credentialsProperties.load(it) }
-
-            val clientId = credentialsProperties[SLACK_APP_CLIENT_ID_VAR] as? String
-            val clientSecret = credentialsProperties[SLACK_APP_CLIENT_SECRET_VAR] as? String
-            val signingSecret = credentialsProperties[SLACK_APP_SIGNING_SECRET_VAR] as? String
-
-            if (clientId != null && clientSecret != null && signingSecret != null) {
-                return ApplicationCredentials(clientId, clientSecret, signingSecret)
-            }
-            throw ApplicationCredentialsException(
-                "Unable to load credentials:'~/.slack/credentials' not all values are set"
-            )
-        }
-        throw ApplicationCredentialsException(
-            "Unable to load credentials: from '~/.slack/credentials' file does not exist."
+        val properties = readProperties()
+        return ApplicationCredentials(
+            properties.getProperty(SLACK_APP_CLIENT_ID_VAR).orEmpty().trim(),
+            properties.getProperty(SLACK_APP_CLIENT_SECRET_VAR).orEmpty().trim(),
+            properties.getProperty(SLACK_APP_SIGNING_SECRET_VAR).orEmpty().trim(),
         )
+    }
+
+    private fun readProperties(): Properties {
+        val file = File(profileDirectory(), CREDENTIALS_PROFILE_FILE_NAME)
+        if (!file.isFile) throw ApplicationCredentialsException("No Slack credentials file")
+        return Properties().apply { file.inputStream().use { load(it) } }
     }
 
     companion object {

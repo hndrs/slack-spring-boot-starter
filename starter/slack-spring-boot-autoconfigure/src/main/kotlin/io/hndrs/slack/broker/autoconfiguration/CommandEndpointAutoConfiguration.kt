@@ -1,7 +1,7 @@
 package io.hndrs.slack.broker.autoconfiguration
 
 import com.slack.api.Slack
-import io.hndrs.slack.broker.autoconfiguration.credentials.CredentialsProvider
+import io.hndrs.slack.broker.autoconfiguration.credentials.SlackSigningSecret
 import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.DefaultUnknownCommandHandler
@@ -20,7 +20,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 @EnableConfigurationProperties(CommandEndpointConfigurationProperties::class)
 open class CommandEndpointAutoConfiguration(
     private val properties: CommandEndpointConfigurationProperties,
-    private val credentialsProvider: CredentialsProvider,
+    private val signingSecret: SlackSigningSecret,
 ) : WebMvcConfigurer {
 
     /**
@@ -53,6 +53,6 @@ open class CommandEndpointAutoConfiguration(
     }
 
     override fun addArgumentResolvers(resolvers: MutableList<HandlerMethodArgumentResolver>) {
-        resolvers.add(SlashCommandArgumentResolver(credentialsProvider.applicationCredentials().signingSecret))
+        resolvers.add(SlashCommandArgumentResolver(signingSecret.value))
     }
 }

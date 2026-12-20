@@ -8,9 +8,12 @@ import io.hndrs.slack.broker.event.SlackEvent
 import io.hndrs.slack.broker.store.event.EventStore
 import io.hndrs.slack.broker.store.team.Team
 import io.hndrs.slack.broker.store.team.TeamStore
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -22,7 +25,6 @@ import org.springframework.web.bind.annotation.RestController
  * @property handlers
  * @property teamStore
  * @property eventStore
- * @property metricsCollector
  */
 @SuppressWarnings("detekt:TooGenericExceptionCaught")
 @RestController
@@ -44,12 +46,25 @@ class EventEndpoint(
     fun receiveEvents(@Event event: EventRequest, @RequestHeader headers: HttpHeaders): Map<String, String> {
         if (event is SlackChallenge) {
             return mapOf(Pair("challenge", event.challenge))
-        } else if (event is SlackEvent && eventStore.claim(event)) {
-            val team = this.teamStore.findById(event.teamId)
-            this.invoke(event, headers, team)
+        }
+        if (event is SlackEvent) {
+            try {
+                eventStore.process(event) {
+                    invoke(event, headers, teamStore.findById(event.teamId))
+                }
+            } catch (failure: Exception) {
+                throw EventDeliveryException(failure)
+            }
         }
 
         return mapOf()
+    }
+
+    @ExceptionHandler(EventDeliveryException::class)
+    fun retryDelivery(error: Exception): ResponseEntity<Void> {
+        LoggerFactory.getLogger(EventEndpoint::class.java)
+            .warn("Slack event processing failed with {}", error.cause?.javaClass?.name)
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
     }
 
     private fun invoke(event: SlackEvent, headers: HttpHeaders, team: Team) {
@@ -60,3 +75,5 @@ class EventEndpoint(
         ) { it.onReceiveEvent(event, headers, team) }
     }
 }
+
+private class EventDeliveryException(cause: Exception) : RuntimeException("Slack event delivery failed", cause)

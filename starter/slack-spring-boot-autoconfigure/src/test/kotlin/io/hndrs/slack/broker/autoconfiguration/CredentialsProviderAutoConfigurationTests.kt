@@ -53,6 +53,6 @@ class CredentialsProviderAutoConfigurationTests {
     }
 
     class TestCredentialsProvider : CredentialsProvider {
-        override fun applicationCredentials(): ApplicationCredentials = ApplicationCredentials("", "", "")
+        override fun applicationCredentials(): ApplicationCredentials = ApplicationCredentials("id", "client", "signing")
     }
 }

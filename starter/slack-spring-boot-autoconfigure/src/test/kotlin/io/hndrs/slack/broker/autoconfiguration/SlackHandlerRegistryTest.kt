@@ -24,6 +24,25 @@ import org.springframework.http.HttpHeaders
 import java.util.function.Supplier
 
 class SlackHandlerRegistryTest {
+    class LazyHandler {
+        var invoked = false
+        @SlackCommand("/probe")
+        fun probe() { invoked = true }
+    }
+
+    @Test
+    fun lazyCommandIsDiscoveredWithoutInstantiation() {
+        context.withBean("probe", LazyHandler::class.java, Supplier { LazyHandler() }, { it.isLazyInit = true })
+            .withPropertyValues("slack.command-endpoint.unknown-command.enabled=false")
+            .run {
+                assertTrue(!it.beanFactory.containsSingleton("probe"))
+                it.getBean(InMemoryTeamStore::class.java).put(Team("T", null, "test"))
+                val command = SlashCommand("", "T", "", "", "", "", "", "/probe", "", "", "", null, null, "")
+                it.getBean(CommandEndpoint::class.java).receiveCommand(command, HttpHeaders.EMPTY)
+                assertTrue(it.getBean(LazyHandler::class.java).invoked)
+            }
+    }
+
     private val context = WebApplicationContextRunner()
         .withConfiguration(AutoConfigurations.of(BaseAutoConfiguration::class.java, CommandEndpointAutoConfiguration::class.java))
         .withBean(InMemoryTeamStore::class.java)

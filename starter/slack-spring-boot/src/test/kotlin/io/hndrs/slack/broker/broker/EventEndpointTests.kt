@@ -181,6 +181,7 @@ class EventEndpointTests {
     }
 
     class ErrorHandler : EventHandler {
+        override fun shouldThrowException(exception: Exception) = false
 
         var executed: Boolean = false
 

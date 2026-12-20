@@ -10,7 +10,7 @@ Run `./gradlew check publishToMavenLocal` and add `mavenLocal()` to your consume
 implementation("io.hndrs.slack:slack-spring-boot-starter:4.0.0-SNAPSHOT")
 ```
 
-Set `SLACK_APP_CLIENT_ID`, `SLACK_APP_CLIENT_SECRET` and `SLACK_APP_SIGNING_SECRET`, or supply the equivalent Spring properties under `slack.application` (`client-id`, `client-secret`, `signing-secret`). A custom `CredentialsProvider` overrides the default chain.
+For inbound requests set `slack.application.signing-secret` or `SLACK_APP_SIGNING_SECRET`. Only OAuth installation requires the client ID and client secret too. Configure the full set together under `slack.application` or with `SLACK_APP_CLIENT_ID`, `SLACK_APP_CLIENT_SECRET` and `SLACK_APP_SIGNING_SECRET`. A custom `CredentialsProvider` overrides the default chain.
 
 The starter looks up each workspace in a `TeamStore`. For one workspace, register a bean with the Slack team ID and bot token.
 
@@ -47,7 +47,7 @@ The starter supplies the official `com.slack.api.methods.MethodsClient` using th
 | Modal close | `/interactive-components` | `@SlackViewClosed("feedback")` | `ViewClosedReceiver` |
 | Modal submission | `/interactive-components` | `@SlackViewSubmission("feedback")` | `ViewSubmissionReceiver` |
 
-Use public instance methods on eager Spring singleton beans. Methods return Kotlin `Unit` or Java `void`. Parameters may include the matching payload, `Team`, `HttpHeaders` and `MethodsClient` in any order. The event annotation and the event payload share a simple name. Use an import alias or qualify one of them.
+Use public instance methods on Spring singleton beans. Lazy annotated beans are resolved on the first matching request. For lazy factory methods, declare the handler type as the return type so Spring can discover its annotations. Methods return Kotlin `Unit` or Java `void`. Parameters may include the matching payload, `Team`, `HttpHeaders` and `MethodsClient` in any order. The event annotation and the event payload share a simple name. Use an import alias or qualify one of them.
 
 For custom matching, implement an interface instead.
 
@@ -65,7 +65,9 @@ class HelpCommand : CommandHandler {
 
 Every matching handler runs. Lower order values run first. Use Spring `@Order` on mapped methods, `order()` on command/event handlers and `Ordered` on interactive receivers. Avoid registering the same operation twice. The endpoint acknowledges once after synchronous dispatch. Keep work within Slack's three-second budget or delegate to an executor or queue. Async completion order is independent of dispatch order. Modal submissions currently receive an empty acknowledgement.
 
-Requests are verified against the raw body before decoding. Avoid filters that consume form data first. The default event store remembers up to 10,000 IDs for ten minutes per process. For multiple replicas, override `EventStore.claim` with an atomic operation in shared storage. An ID is claimed before processing, so failed handlers need their own retry policy.
+Requests are verified against the raw body before decoding. Avoid filters that consume form data first. The default event store remembers up to 10,000 IDs for ten minutes per process. An event ID is recorded after synchronous dispatch succeeds. A completed duplicate receives HTTP 200. The in-memory store rejects concurrent duplicates with HTTP 503 while the first delivery is in progress. Team lookup, store or handler failures also return HTTP 503 and allow redelivery.
+
+A retry runs the entire event again. Make side effects idempotent by event ID. Interface handlers can return `false` from `shouldThrowException` to acknowledge a best-effort failure and continue. Async failures after dispatch require application-level retries. Custom stores inherit a single-instance, serialized implementation of `EventStore.process`. For multiple replicas, override it with atomic claims in shared storage, release on failure and record completion on success.
 
 ## Webhooks only
 
