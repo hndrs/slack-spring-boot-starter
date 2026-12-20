@@ -24,7 +24,7 @@ interface UserStore {
      * returns all [User]s of a Workspace/Team
      * @param teamId the teamId you want to find [User]s for
      * @param includeDeleted determines whether deleted [User]s should be included
-     * defaults to [false]
+     * defaults to `false`
      */
     fun findByTeam(teamId: String, includeDeleted: Boolean = false): List<User>
 
@@ -36,7 +36,7 @@ interface UserStore {
 }
 
 /**
- * creates a [User] object out of a [Member]
+ * creates a [User] object from a Slack SDK user
  */
 fun userOfMember(member: com.slack.api.model.User): User {
     return User(

@@ -1,11 +1,8 @@
 package io.hndrs.slack.broker.command
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import io.hndrs.slack.broker.security.VerificationMethodArgumentResolver
 import org.springframework.core.MethodParameter
-import org.springframework.web.bind.support.WebDataBinderFactory
-import org.springframework.web.method.support.ModelAndViewContainer
-import org.springframework.web.util.ContentCachingRequestWrapper
 
 /**
  * Argument resolver that resolves incoming commands
@@ -21,15 +18,7 @@ class SlashCommandArgumentResolver(signingSecret: String) : VerificationMethodAr
             parameter.parameterType == SlashCommand::class.java
     }
 
-    override fun internalResolveArgument(
-        parameter: MethodParameter,
-        mavContainer: ModelAndViewContainer?,
-        request: ContentCachingRequestWrapper,
-        binderFactory: WebDataBinderFactory?,
-    ): Any? {
-        val associateMap = request.parameterMap.entries.associate { it.key to it.value[0] }
-        return objectMapper.convertValue(associateMap, SlashCommand::class.java)
-    }
+    override fun parse(body: String) = objectMapper.convertValue(form(body), SlashCommand::class.java)
 }
 
 /**

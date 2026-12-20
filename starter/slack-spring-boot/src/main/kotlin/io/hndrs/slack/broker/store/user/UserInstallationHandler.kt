@@ -17,12 +17,11 @@ class UserInstallationHandler @Autowired constructor(
 
     @Suppress("SpreadOperator")
     override fun onInstallation(team: Team) {
-        Slack.getInstance()
-        slack.methods().usersList {
+        slack.methods(team.accessToken).usersList {
             it.limit(BATCH_SIZE).includeLocale(true)
         }.on(
             { this.userStore.put(*it.members.map { userOfMember(it) }.toTypedArray()) },
-            { LOG.error("Failure while trying to load users\n{}", it) }
+            { LOG.error("Failed to load Slack users") }
         )
     }
 

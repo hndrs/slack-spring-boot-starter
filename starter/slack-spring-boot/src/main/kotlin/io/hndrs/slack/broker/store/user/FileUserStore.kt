@@ -1,8 +1,8 @@
 package io.hndrs.slack.broker.store.user
 
 import com.fasterxml.jackson.annotation.JsonProperty
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
-import com.fasterxml.jackson.module.kotlin.readValue
+import tools.jackson.module.kotlin.jacksonObjectMapper
+import tools.jackson.module.kotlin.readValue
 import io.hndrs.slack.broker.util.InstantToInt
 import io.hndrs.slack.broker.util.JacksonDataClass
 import org.apache.commons.io.FileUtils

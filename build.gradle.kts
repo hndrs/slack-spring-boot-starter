@@ -1,250 +1,83 @@
-import io.gitlab.arturbosch.detekt.Detekt
-import io.hndrs.gradle.plugin.Developer
-import io.hndrs.gradle.plugin.License
-import io.hndrs.gradle.plugin.Organization
-import io.hndrs.gradle.plugin.Scm
-import org.gradle.api.tasks.wrapper.Wrapper.DistributionType
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-
-buildscript {
-    repositories {
-        jcenter()
-        mavenCentral()
-    }
-}
-
-val kotlinVersion: String by extra
+import com.vanniktech.maven.publish.MavenPublishBaseExtension
 
 plugins {
-    id("org.sonarqube") version "3.3"
-    id("io.spring.dependency-management")
-    id("org.jetbrains.kotlin.jvm")
-    id("org.jetbrains.dokka")
-    id("io.gitlab.arturbosch.detekt") version "1.22.0"
-    signing
-    id("io.hndrs.publishing-info")
+    kotlin("jvm") apply false
+    kotlin("kapt") apply false
+    kotlin("plugin.spring") apply false
+    id("org.jetbrains.dokka") version "2.3.1" apply false
+    id("com.vanniktech.maven.publish") version "0.37.0" apply false
+    id("dev.detekt") version "2.0.0-alpha.8" apply false
+    id("org.sonarqube") version "7.6.0.18749"
 }
 
-sonarqube {
+sonar {
     properties {
-        property("sonar.projectName", "Slack Spring Boot Starter")
         property("sonar.projectKey", "hndrs_slack-spring-boot-starter")
-        property("sonar.host.url", "https://sonarcloud.io/")
         property("sonar.organization", "hndrs")
-        property("sonar.jacoco.report missing.force.zero", "true")
-        property("sonar.pullrequest.provider", "github")
-        property(
-            "sonar.exclusions", "**/slack-jackson-dto-test-extensions/**," +
-                    "**/slack-jackson-dto/**," +
-                    "**/samples/**, " +
-                    "**/slack-api-client/**, " +
-                    "**/SL4JLoggingReceiver.kt"
-        )
+        property("sonar.host.url", "https://sonarcloud.io")
     }
 }
 
-publishingInfo {
-    inceptionYear = "2019"
-    url = "\"https://github.com/hndrs/slack-spring-boot-starter"
-    license = License(
-        "https://github.com/hndrs/gradle-publishing-info-plugin/blob/main/LICENSE",
-        "MIT License"
-    )
-    developers = listOf(
-        Developer("marvinschramm", "Marvin Schramm", "marvin.schramm@gmail.com"),
-    )
-    contributers = listOf()
-    organization = Organization("hndrs", "https://oss.hndrs.io")
-    scm = Scm("scm:git:git://github.com/hndrs/slack-spring-boot-starter.git", "https://github.com/hndrs/slack-spring-boot-starter")
-}
-
-allprojects {
-
-    val isRelease: String? by project
-
-    repositories {
-        mavenCentral()
-        jcenter()
-    }
-
-    group = "io.hndrs.slack"
-    version = rootProject.file("version.txt").readText().trim()
-        .plus(if (isRelease?.toBoolean() == true) "" else "-SNAPSHOT")
-    project.ext {
-        set("junitJupiterVersion", "5.4.2")
-        set("junitPlatformVersion", "1.4.2")
-        set("projectVersion", version)
-    }
-
-    tasks.withType<Wrapper> {
-        gradleVersion = "7.4.2"
-        distributionType = DistributionType.ALL
-    }
-
-    apply {
-        plugin("io.spring.dependency-management")
-    }
-
-    dependencyManagement {
-        imports {
-            mavenBom("org.springframework.boot:spring-boot-dependencies:3.0.2") {
-                bomProperty("kotlin.version", "$kotlinVersion")
-            }
-        }
-    }
-}
-
+val springBootVersion = providers.gradleProperty("springBootVersion").get()
+val release = providers.gradleProperty("isRelease").orNull.toBoolean()
+val starterVersion = file("version.txt").readText().trim() + if (release) "" else "-SNAPSHOT"
 
 subprojects {
-
-    val isRelease: String? by project
-    val rawVersion = rootProject.file("version.txt").readText().trim()
-
-    apply {
-        plugin("eclipse")
-        plugin("idea")
-        plugin("kotlin")
-        plugin("jacoco")
-        plugin("maven-publish")
-        plugin("io.gitlab.arturbosch.detekt")
-        plugin("signing")
-        plugin("org.jetbrains.dokka")
+    group = "io.hndrs.slack"
+    version = starterVersion
+    repositories { mavenCentral() }
+    apply(plugin = "org.jetbrains.kotlin.jvm")
+    apply(plugin = "jacoco")
+    apply(plugin = "dev.detekt")
+    extensions.configure<dev.detekt.gradle.extensions.DetektExtension> {
+        buildUponDefaultConfig.set(true)
+        ignoreFailures.set(true)
+        config.setFrom(rootProject.file("detekt.yml"))
     }
-
+    extensions.configure<JavaPluginExtension> {
+        toolchain.languageVersion.set(JavaLanguageVersion.of(17))
+    }
+    val library = name != "slack-spring-boot-starter-sample"
+    if (library) {
+        apply(plugin = "java-library")
+        apply(plugin = "org.jetbrains.dokka")
+        apply(plugin = "com.vanniktech.maven.publish")
+        extensions.configure<MavenPublishBaseExtension> {
+            publishToMavenCentral()
+            if (release) signAllPublications()
+            pom {
+                name.set(project.name)
+                description.set("Spring Boot integration for Slack applications")
+                url.set("https://github.com/hndrs/slack-spring-boot-starter")
+                licenses { license {
+                    name.set("MIT License")
+                    url.set("https://opensource.org/licenses/MIT")
+                } }
+                developers { developer {
+                    id.set("marvinschramm")
+                    name.set("Marvin Schramm")
+                } }
+                scm {
+                    url.set("https://github.com/hndrs/slack-spring-boot-starter")
+                    connection.set("scm:git:https://github.com/hndrs/slack-spring-boot-starter.git")
+                }
+            }
+        }
+    }
     dependencies {
-        detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.22.0")
-        testImplementation("io.kotest:kotest-assertions-core:5.5.4")
+        add(if (library) "api" else "implementation", platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
+        add("testImplementation", "io.kotest:kotest-assertions-core:6.3.0")
+        add("testImplementation", "io.mockk:mockk:1.14.13")
+        add("testRuntimeOnly", "org.junit.platform:junit-platform-launcher")
     }
-
-    afterEvaluate {
-        configure<PublishingExtension> {
-            val projectsNotToPublish = listOf<Project>(project(":slack-spring-boot-starter-sample"))
-            repositories {
-                maven {
-                    name = "snapshot"
-                    url = uri("https://oss.sonatype.org/content/repositories/snapshots")
-                    credentials {
-                        username = System.getenv("SONATYPE_USER")
-                        password = System.getenv("SONATYPE_PASSWORD")
-                    }
-                }
-                maven {
-                    name = "release"
-                    url = uri("https://oss.sonatype.org/service/local/staging/deploy/maven2")
-                    credentials {
-                        username = System.getenv("SONATYPE_USER")
-                        password = System.getenv("SONATYPE_PASSWORD")
-                    }
-                }
-            }
-
-            // only create publications for relevant projects
-            if (!projectsNotToPublish.contains(project)) {
-                publications {
-
-                    val sourcesJar by tasks.registering(Jar::class) {
-                        archiveClassifier.set("sources")
-                        from(project.the<SourceSetContainer>()["main"].allSource)
-                    }
-
-                    val javaDocJar by tasks.registering(Jar::class) {
-                        archiveClassifier.set("javadoc")
-                        from(tasks.dokkaJavadoc.get().outputDirectory.get())
-                    }
-
-                    create(project.name, MavenPublication::class) {
-                        from(components["java"])
-                        artifact(sourcesJar.get())
-                        artifact(javaDocJar.get())
-                    }
-                }
-                val signingKey: String? = System.getenv("SIGNING_KEY")
-                val signingPassword: String? = System.getenv("SIGNING_PASSWORD")
-                if (signingKey != null && signingPassword != null) {
-                    signing {
-                        useInMemoryPgpKeys(groovy.json.StringEscapeUtils.unescapeJava(signingKey), signingPassword)
-                        sign(publications[project.name])
-                    }
-                }
-            }
-
-        }
-    }
-
-    /**
-     * Replace illegal characters from the module key
-     */
-    sonarqube {
-        val regex = "(.*)/(.*)"
-        val projectKey = project.name.replace(regex, "\$1:\$2")
-        val sonarModuleKey = "${rootProject.group}:${rootProject.name}:$projectKey"
-        properties {
-            property("sonar.moduleKey", sonarModuleKey)
-            property("sonar.kotlin.detekt.reportPaths", "${project.buildDir}/reports/detekt/detekt.xml")
-        }
-    }
-
-    tasks.withType<KotlinCompile>() {
-        kotlinOptions {
-            freeCompilerArgs = listOf("-Xjsr305=strict")
-            jvmTarget = JavaVersion.VERSION_17.majorVersion
-        }
-    }
-
-    tasks.withType<KotlinCompile>() {
-        kotlinOptions {
-            freeCompilerArgs = listOf("-Xjsr305=strict")
-            jvmTarget = JavaVersion.VERSION_17.majorVersion
-        }
-    }
-    configure<JacocoPluginExtension> {
-        toolVersion = "0.8.8"
-    }
-
-    tasks.withType<JacocoReport> {
-        reports {
-            xml.apply {
-                isEnabled = true
-            }
-
-        }
-    }
-
-    //region Release settings
-    tasks.withType<Sign>().configureEach {
-        onlyIf {
-            isRelease?.toBoolean() ?: false
-        }
-    }
-
-    tasks.withType<PublishToMavenRepository>().configureEach {
-        val release = isRelease?.toBoolean() ?: false
-        onlyIf {
-            (repository.name == "snapshot" && !release)
-                    ||
-                    (repository.name == "release" && release)
-        }
-    }
-    //endregion
-
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
-        systemProperties(System.getenv())
-        systemProperties["user.dir"] = workingDir
+        systemProperty("user.home", temporaryDir.absolutePath)
+        environment("SLACK_APP_CLIENT_ID", "test-clientId")
+        environment("SLACK_APP_CLIENT_SECRET", "test-clientSecret")
+        environment("SLACK_APP_SIGNING_SECRET", "test-signingSecret")
     }
-
-    tasks.withType<Detekt> {
-        buildUponDefaultConfig = true
-        ignoreFailures = true
-        config.setFrom(files("${rootProject.rootDir}/detekt.yml"))
-        autoCorrect = true
+    tasks.withType<JacocoReport>().configureEach {
+        reports.xml.required.set(true)
     }
-
-    dependencies {
-        testImplementation("com.ninja-squad:springmockk:3.1.1")
-    }
-}
-
-configurations.all {
-    resolutionStrategy.cacheChangingModulesFor(0, TimeUnit.SECONDS)
 }

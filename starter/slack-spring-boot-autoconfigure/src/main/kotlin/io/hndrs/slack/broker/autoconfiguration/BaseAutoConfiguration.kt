@@ -5,24 +5,29 @@ import io.hndrs.slack.broker.autoconfiguration.credentials.CredentialsProvider
 import io.hndrs.slack.broker.autoconfiguration.credentials.DefaultCredentialsProviderChain
 import io.hndrs.slack.broker.exception.SlackExceptionHandler
 import io.hndrs.slack.broker.receiver.SL4JLoggingHandler
+import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Configuration
 
-@Configuration
+@AutoConfiguration
 @EnableConfigurationProperties(BaseConfigurationProperties::class)
 open class BaseAutoConfiguration {
+    @Bean
+    open fun slackHandlerRegistry(
+        beans: org.springframework.beans.factory.config.ConfigurableListableBeanFactory,
+        slack: Slack,
+    ) = SlackHandlerRegistry(beans, slack)
 
     /**
      * Registers a default credentials-provider chain if no different one is registered
      */
     @ConditionalOnMissingBean
     @Bean
-    open fun slackCredentialsProvider(): CredentialsProvider {
-        return DefaultCredentialsProviderChain()
+    open fun slackCredentialsProvider(environment: org.springframework.core.env.Environment): CredentialsProvider {
+        return DefaultCredentialsProviderChain(environment)
     }
 
     /**
@@ -45,7 +50,7 @@ open class BaseAutoConfiguration {
 
     /**
      * Registers a logging receiver that logs all incoming requests
-     * Can be turned off by setting [SlackBrokerConfigurationProperties.LOGGING_PROPERTY_PREFIX].enabled to [false]
+     * Can be turned off by setting `slack.logging.enabled` to `false`
      * @return
      */
     @ConditionalOnProperty(

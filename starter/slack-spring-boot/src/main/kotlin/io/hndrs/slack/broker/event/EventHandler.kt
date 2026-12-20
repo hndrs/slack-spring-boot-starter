@@ -1,13 +1,13 @@
 package io.hndrs.slack.broker.event
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.slack.api.model.event.Event
 import com.slack.api.util.json.GsonFactory
 import io.hndrs.slack.broker.store.team.Team
-import org.springframework.core.Ordered
-import org.springframework.http.HttpHeaders
 import kotlin.reflect.KClass
 import kotlin.reflect.full.staticProperties
+import org.springframework.core.Ordered
+import org.springframework.http.HttpHeaders
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 /**
  * EventReceiver that should be implemented to react to incoming events
@@ -31,7 +31,7 @@ interface EventHandler {
 
     /**
      * Method that determines if an exception in this receiver should be thrown
-     * This will cause that the [EventBroker] will not execute any other event receiver after an error
+     * Returning true stops event dispatch and propagates the exception.
      *
      * @param exception the exception that occurred
      */

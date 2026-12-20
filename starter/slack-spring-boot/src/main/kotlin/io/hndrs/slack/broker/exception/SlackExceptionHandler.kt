@@ -1,8 +1,8 @@
 package io.hndrs.slack.broker.exception
 
-import com.fasterxml.jackson.databind.JsonMappingException
 import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.event.http.EventEndpoint
+import io.hndrs.slack.broker.interactive.InteractiveComponentBroker
 import io.hndrs.slack.broker.security.VerificationException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -10,19 +10,9 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
 
-/**
- * Handles
- *
- * @property errorResponse
- */
-@ControllerAdvice(assignableTypes = [CommandEndpoint::class, EventEndpoint::class])
+@ControllerAdvice(assignableTypes = [CommandEndpoint::class, EventEndpoint::class, InteractiveComponentBroker::class])
 class SlackExceptionHandler {
 
-    /**
-     * Handles [IllegalArgumentException]s
-     * unwraps [IllegalArgumentException]s to check for wrapped [JsonMappingException]s (because Jackson wraps them)
-     * This will also handle wrapped [DialogValidationException]s and return the correct type
-     */
     @ExceptionHandler(IllegalArgumentException::class)
     fun handleIllegalArgumentException(ex: IllegalArgumentException): ResponseEntity<Any> {
         return handleExceptionInternal(ex)
@@ -46,7 +36,7 @@ class SlackExceptionHandler {
      */
     @ExceptionHandler(Exception::class)
     fun handleExceptionInternal(ex: Exception): ResponseEntity<Any> {
-        LOG.error("Unhandled Exception:", ex)
+        LOG.error("Slack handler failed with {}", ex.javaClass.name)
         return ResponseEntity.ok(INTERNAL_ERROR_RESPONSE)
     }
 

@@ -21,4 +21,15 @@ class InMemoryEventStoreTests {
         assertTrue(inMemoryEventStore.exists(sampleId))
         assertFalse(inMemoryEventStore.exists("UnknownId"))
     }
+
+    @Test
+    fun concurrentDeliveriesHaveOneWinner() {
+        val store = InMemoryEventStore(capacity = 2)
+        val event = SlackEvent.sample().copy(eventId = "first")
+        val winners = java.util.stream.IntStream.range(0, 100).parallel().filter { store.claim(event) }.count()
+        org.junit.jupiter.api.Assertions.assertEquals(1L, winners)
+        assertTrue(store.claim(event.copy(eventId = "second")))
+        assertTrue(store.claim(event.copy(eventId = "third")))
+        assertFalse(store.exists("first"))
+    }
 }

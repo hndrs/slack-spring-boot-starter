@@ -14,7 +14,7 @@ class InteractiveComponentAutoConfigurationTest {
         WebApplicationContextRunner()
             .withBean(InMemoryTeamStore::class.java)
             .withConfiguration(
-                AutoConfigurations.of(InteractiveComponentAutoConfiguration::class.java)
+                AutoConfigurations.of(BaseAutoConfiguration::class.java, InteractiveComponentAutoConfiguration::class.java)
             ).run {
                 shouldNotThrow<Exception> {
                     it.getBean(InteractiveComponentBroker::class.java)

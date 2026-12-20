@@ -1,7 +1,7 @@
 package io.hndrs.slack.broker.store
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
-import com.fasterxml.jackson.module.kotlin.readValue
+import tools.jackson.module.kotlin.jacksonObjectMapper
+import tools.jackson.module.kotlin.readValue
 import io.hndrs.slack.broker.extensions.sample
 import io.hndrs.slack.broker.store.team.FileTeamStore
 import io.hndrs.slack.broker.store.team.Team
@@ -184,7 +184,7 @@ internal class FileTeamStoreTests {
 
     class DisabledOnExistingTeamStoreFile : ExecutionCondition {
 
-        override fun evaluateExecutionCondition(context: ExtensionContext?): ConditionEvaluationResult {
+        override fun evaluateExecutionCondition(context: ExtensionContext): ConditionEvaluationResult {
             return if (dataFile().exists()) {
                 ConditionEvaluationResult.disabled("TeamStore File Already Present")
             } else {

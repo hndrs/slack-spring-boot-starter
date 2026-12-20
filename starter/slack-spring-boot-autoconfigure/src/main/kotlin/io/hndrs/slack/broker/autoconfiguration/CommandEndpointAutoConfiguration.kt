@@ -8,15 +8,15 @@ import io.hndrs.slack.broker.command.DefaultUnknownCommandHandler
 import io.hndrs.slack.broker.command.SlashCommandArgumentResolver
 import io.hndrs.slack.broker.command.UnknownCommandHandler
 import io.hndrs.slack.broker.store.team.TeamStore
+import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Configuration
 import org.springframework.web.method.support.HandlerMethodArgumentResolver
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 
-@Configuration
+@AutoConfiguration
 @EnableConfigurationProperties(CommandEndpointConfigurationProperties::class)
 open class CommandEndpointAutoConfiguration(
     private val properties: CommandEndpointConfigurationProperties,
@@ -28,11 +28,13 @@ open class CommandEndpointAutoConfiguration(
      */
     @Bean
     open fun commandEndpoint(
+        registry: SlackHandlerRegistry,
         teamStore: TeamStore,
         slackEventReceivers: List<CommandHandler>,
         unknownCommandHandler: UnknownCommandHandler?,
     ): CommandEndpoint {
-        return CommandEndpoint(slackEventReceivers, teamStore, unknownCommandHandler)
+        registry.commands.addAll(slackEventReceivers)
+        return CommandEndpoint(registry.commands, teamStore, unknownCommandHandler)
     }
 
     /**

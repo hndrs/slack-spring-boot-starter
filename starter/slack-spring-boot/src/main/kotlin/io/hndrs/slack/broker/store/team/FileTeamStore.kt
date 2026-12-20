@@ -1,8 +1,8 @@
 package io.hndrs.slack.broker.store.team
 
 import com.fasterxml.jackson.annotation.JsonProperty
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.module.kotlin.readValue
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.module.kotlin.readValue
 import io.hndrs.slack.broker.util.JacksonDataClass
 import org.apache.commons.io.FileUtils
 import org.slf4j.LoggerFactory
@@ -55,7 +55,7 @@ class FileTeamStore : TeamStore {
     }
 
     override fun put(team: Team) {
-        LOG.info("Inserting $team")
+        LOG.info("Storing Slack team {}", team.teamId)
         val file = dataFile()
 
         val origin: List<LocalTeam> = objectMapper.readValue(file)

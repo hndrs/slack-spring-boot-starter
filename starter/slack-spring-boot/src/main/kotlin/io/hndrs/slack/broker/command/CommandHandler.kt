@@ -25,7 +25,7 @@ interface CommandHandler {
 
     /**
      * Method that determines if an exception in this receiver should be thrown
-     * This will cause that the [InteractiveComponentBroker] will not execute any other receiver after an error
+     * Returning true stops command dispatch and propagates the exception.
      *
      * @param exception the exception that occurred
      */

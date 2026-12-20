@@ -5,7 +5,6 @@ import io.hndrs.slack.broker.command.DefaultUnknownCommandHandler
 import io.hndrs.slack.broker.command.SlashCommandArgumentResolver
 import io.hndrs.slack.broker.store.team.InMemoryTeamStore
 import io.kotest.assertions.throwables.shouldNotThrow
-import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.instanceOf
 import org.junit.jupiter.api.Test
@@ -58,10 +57,10 @@ class CommandEndpointAutoConfigurationTest {
                 )
             )
             .withPropertyValues(
-                "${CommandEndpointConfigurationProperties.UNKNOWN_COMMAND_PREFIX}:false"
+                "${CommandEndpointConfigurationProperties.UNKNOWN_COMMAND_PREFIX}.enabled=false"
             )
             .run {
-                shouldThrow<Exception> { it.getBean(DefaultUnknownCommandHandler::class.java) }
+                it.getBeansOfType(DefaultUnknownCommandHandler::class.java).isEmpty() shouldBe true
             }
     }
 

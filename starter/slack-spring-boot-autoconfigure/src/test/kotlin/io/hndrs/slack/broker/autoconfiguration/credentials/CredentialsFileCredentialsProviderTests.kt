@@ -105,7 +105,7 @@ class CredentialsFileCredentialsProviderTests {
 
     class DisabledOnExistingCredentialsFile : ExecutionCondition {
 
-        override fun evaluateExecutionCondition(context: ExtensionContext?): ConditionEvaluationResult {
+        override fun evaluateExecutionCondition(context: ExtensionContext): ConditionEvaluationResult {
             return if (File("${System.getProperty("user.home")}/.slack/credentials").exists()) {
                 ConditionEvaluationResult.disabled("Credentials File Already Present")
             } else {

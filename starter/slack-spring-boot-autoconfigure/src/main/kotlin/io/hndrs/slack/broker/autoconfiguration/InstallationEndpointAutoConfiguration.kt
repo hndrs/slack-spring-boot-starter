@@ -5,12 +5,12 @@ import io.hndrs.slack.broker.autoconfiguration.credentials.CredentialsProvider
 import io.hndrs.slack.broker.installation.InstallationEndpoint
 import io.hndrs.slack.broker.installation.InstallationHandler
 import io.hndrs.slack.broker.store.team.TeamStore
+import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Configuration
 
-@Configuration
+@AutoConfiguration
 @EnableConfigurationProperties(InstallationEndpointConfigurationProperties::class)
 open class InstallationEndpointAutoConfiguration {
 

@@ -1,14 +1,14 @@
 package io.hndrs.slack.broker.util
 
 import com.fasterxml.jackson.annotation.JacksonAnnotationsInside
-import com.fasterxml.jackson.core.JsonGenerator
-import com.fasterxml.jackson.core.JsonParser
-import com.fasterxml.jackson.databind.DeserializationContext
-import com.fasterxml.jackson.databind.JsonDeserializer
-import com.fasterxml.jackson.databind.JsonSerializer
-import com.fasterxml.jackson.databind.SerializerProvider
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize
-import com.fasterxml.jackson.databind.annotation.JsonSerialize
+import tools.jackson.core.JsonGenerator
+import tools.jackson.core.JsonParser
+import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.ValueDeserializer
+import tools.jackson.databind.ValueSerializer
+import tools.jackson.databind.SerializationContext
+import tools.jackson.databind.annotation.JsonDeserialize
+import tools.jackson.databind.annotation.JsonSerialize
 import java.time.Instant
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -18,9 +18,9 @@ import java.time.Instant
 @JsonDeserialize(using = UnixTimestampStringToInstantDeserializer::class)
 annotation class InstantToString
 
-class InstantToUnixTimestampStringSerializer : JsonSerializer<Instant>() {
+class InstantToUnixTimestampStringSerializer : ValueSerializer<Instant>() {
 
-    override fun serialize(value: Instant, gen: JsonGenerator, serializers: SerializerProvider?) {
+    override fun serialize(value: Instant, gen: JsonGenerator, serializers: SerializationContext?) {
         val microSeconds = (value.nano / THOUSAND_MILLI_SECONDS).toLong()
 
         if (microSeconds == 0L) {
@@ -35,10 +35,10 @@ class InstantToUnixTimestampStringSerializer : JsonSerializer<Instant>() {
     }
 }
 
-class UnixTimestampStringToInstantDeserializer : JsonDeserializer<Instant>() {
+class UnixTimestampStringToInstantDeserializer : ValueDeserializer<Instant>() {
 
     override fun deserialize(p: JsonParser, ctxt: DeserializationContext?): Instant {
-        val split = p.text.split(".").map { it.toLong() }
+        val split = p.string.split(".").map { it.toLong() }
         return if (split.size == 2) {
             Instant.ofEpochSecond(split[0], split[1] * THOUSAND_MILLI_SECONDS)
         } else {

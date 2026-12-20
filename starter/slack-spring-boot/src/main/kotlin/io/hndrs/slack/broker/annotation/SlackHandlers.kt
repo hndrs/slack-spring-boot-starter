@@ -1,0 +1,18 @@
+package io.hndrs.slack.broker.annotation
+
+/** Match the entire slash command name, including its leading slash. */
+@Target(AnnotationTarget.FUNCTION)
+annotation class SlackCommand(val value: String)
+
+/** Match the inner Events API event type, for example "app_mention". */
+@Target(AnnotationTarget.FUNCTION)
+annotation class SlackEvent(val value: String)
+
+@Target(AnnotationTarget.FUNCTION)
+annotation class SlackAction(val value: String)
+
+@Target(AnnotationTarget.FUNCTION)
+annotation class SlackViewClosed(val value: String)
+
+@Target(AnnotationTarget.FUNCTION)
+annotation class SlackViewSubmission(val value: String)

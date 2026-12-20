@@ -7,15 +7,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-- removes docs project
-- removes guides project
-- adds [publishing info plugin](https://github.com/hndrs/gradle-publishing-info-plugin) for pom details
-- upgrade to spring boot 3.0.2
-- upgrade to kotlin 1.7.21 (going to 1.8.0 when detekt 1.23.x is released)
-- upgrade to Java 17
-- removes custom data classes for most cases (replaced with official slack api client)
-- refactored autoconfiguration classes (single responsibility)
-- removes evaluation report
+- Target Spring Boot 4.2, Java 17+, Kotlin 2.4 and Jackson 3.
+- Replace the 3.x client with Slack Java SDK 1.61 and workspace-authenticated MethodsClient injection.
+- Support both interface and annotation handlers for commands, events, block actions and modal callbacks.
+- Add a standalone webhook module for incoming webhooks and delayed responses.
+- Verify signed request bytes before parsing, require single-use OAuth state and bound in-memory event deduplication.
+- Migrate publishing to the Maven Central Portal. See the [migration guide](README.md#migrating-from-30).
 
 ## [3.0.0]
 
