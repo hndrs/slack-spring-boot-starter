@@ -32,22 +32,15 @@ open class InstallationEndpointAutoConfiguration {
         credentialsProvider: OAuthCredentialsProvider,
         properties: InstallationEndpointConfigurationProperties,
     ): InstallationEndpoint {
-        val success = requireNotNull(properties.successRedirectUrl?.takeIf { it.isNotBlank() }) {
-            "Set slack.oauth.success-redirect-url when OAuth is enabled"
-        }
-        val error = requireNotNull(properties.errorRedirectUrl?.takeIf { it.isNotBlank() }) {
-            "Set slack.oauth.error-redirect-url when OAuth is enabled"
-        }
-        val credentials = credentialsProvider.credentials()
-
         return InstallationEndpoint(
             installationHandlers,
             teamStore,
             InstallationEndpoint.Config(
-                credentials.clientId,
-                credentials.clientSecret,
-                success,
-                error
+                credentialsProvider.credentials(),
+                properties.scopes,
+                properties.redirectUri,
+                properties.successRedirectUrl,
+                properties.errorRedirectUrl,
             ),
             slackClient,
         )

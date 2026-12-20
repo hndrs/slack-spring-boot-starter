@@ -92,12 +92,12 @@ class SlackAutoConfigurationTest {
         web.withPropertyValues(
             "slack.application.signing-secret=signed", "slack.application.client-id=id", "slack.application.client-secret=secret",
             "slack.commands.path=/bot/commands", "slack.interactivity.path=/bot/actions", "slack.events.path=/bot/events",
-            "slack.oauth.enabled=true", "slack.oauth.path=/bot/oauth",
+            "slack.oauth.enabled=true", "slack.oauth.path=/bot/oauth", "slack.oauth.install-path=/bot/install", "slack.oauth.scopes=commands",
             "slack.oauth.success-redirect-url=https://example.com/ok", "slack.oauth.error-redirect-url=https://example.com/error",
             "slack.store.event.capacity=42", "slack.store.event.ttl=2m",
         ).run {
             assertNull(it.startupFailure)
-            assertEquals(setOf("/bot/commands", "/bot/actions", "/bot/events", "/bot/oauth"), paths(it))
+            assertEquals(setOf("/bot/commands", "/bot/actions", "/bot/events", "/bot/oauth", "/bot/install"), paths(it))
             val properties = it.getBean(EventStoreProperties::class.java)
             assertEquals(42, properties.capacity)
             assertEquals(Duration.ofMinutes(2), properties.ttl)
@@ -105,15 +105,25 @@ class SlackAutoConfigurationTest {
     }
 
     @Test
-    fun enabledOAuthRequiresBothRedirects() {
-        for (redirect in listOf("success", "error")) {
-            web.withPropertyValues(
-                "slack.application.signing-secret=signed", "slack.oauth.enabled=true",
-                "slack.oauth.$redirect-redirect-url=https://example.com"
-            ).run {
-                val cause = generateSequence(it.startupFailure) { failure -> failure.cause }.last()
-                assertTrue(cause.message.orEmpty().contains("redirect-url"))
-            }
+    fun enabledOAuthRequiresScopes() {
+        web.withPropertyValues(
+            "slack.application.signing-secret=signed", "slack.oauth.enabled=true",
+            "slack.application.client-id=id", "slack.application.client-secret=secret",
+        ).run {
+            val cause = generateSequence(it.startupFailure) { failure -> failure.cause }.last()
+            assertTrue(cause.message.orEmpty().contains("slack.oauth.scopes"))
+        }
+    }
+
+    @Test
+    fun oauthOnlyNeedsClientCredentialsAndScopes() {
+        web.withPropertyValues(
+            "slack.commands.enabled=false", "slack.interactivity.enabled=false", "slack.events.enabled=false",
+            "slack.application.client-id=id", "slack.application.client-secret=secret",
+            "slack.oauth.enabled=true", "slack.oauth.scopes=commands,chat:write",
+        ).run {
+            assertNull(it.startupFailure)
+            assertEquals(setOf("/slack/install", "/slack/oauth/callback"), paths(it))
         }
     }
 }
