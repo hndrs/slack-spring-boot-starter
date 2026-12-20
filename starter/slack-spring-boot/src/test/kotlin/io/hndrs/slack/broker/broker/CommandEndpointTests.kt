@@ -5,17 +5,18 @@ import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
 import io.hndrs.slack.broker.command.UnknownCommandHandler
+import io.hndrs.slack.broker.credentials.TeamStoreTokenProvider
 import io.hndrs.slack.broker.extensions.sample
 import io.hndrs.slack.broker.sample
 import io.hndrs.slack.broker.store.team.InMemoryTeamStore
 import io.hndrs.slack.broker.store.team.Team
 import io.mockk.every
 import io.mockk.mockk
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpHeaders
-import java.util.concurrent.atomic.AtomicInteger
 
 @DisplayName("Command Broker Tests")
 class CommandEndpointTests {
@@ -27,7 +28,7 @@ class CommandEndpointTests {
         teamStore.put(Team.sample().copy(teamId = "TestId"))
         val sampleEvent = SlashCommand.sample().copy(teamId = "TestId")
         Assertions.assertThrows(Exception::class.java) {
-            CommandEndpoint(listOf(ShouldThrowHandler(), ShouldThrowHandler()), teamStore, mockk()).receiveCommand(
+            CommandEndpoint(listOf(ShouldThrowHandler(), ShouldThrowHandler()), TeamStoreTokenProvider(teamStore), mockk()).receiveCommand(
                 sampleEvent,
                 HttpHeaders.EMPTY
             )
@@ -59,10 +60,10 @@ class CommandEndpointTests {
         val errorReceiver = ErrorHandler()
         val mismatchReceiver = Unknown()
 
-        CommandEndpoint(listOf(successReceiver, errorReceiver), teamStore)
+        CommandEndpoint(listOf(successReceiver, errorReceiver), TeamStoreTokenProvider(teamStore))
             .receiveCommand(SlashCommand.sample().copy(teamId = "TestId"), HttpHeaders.EMPTY)
 
-        CommandEndpoint(listOf(), teamStore, mismatchReceiver)
+        CommandEndpoint(listOf(), TeamStoreTokenProvider(teamStore), mismatchReceiver)
             .receiveCommand(SlashCommand.sample().copy(teamId = "TestId"), HttpHeaders.EMPTY)
 
         Assertions.assertTrue(successReceiver.executed)
@@ -80,7 +81,7 @@ class CommandEndpointTests {
         val successReceiver = SuccessHandler()
         val errorReceiver = ErrorHandler()
 
-        CommandEndpoint(listOf(successReceiver, errorReceiver), teamStore, mockk(relaxed = true))
+        CommandEndpoint(listOf(successReceiver, errorReceiver), TeamStoreTokenProvider(teamStore), mockk(relaxed = true))
             .receiveCommand(SlashCommand.sample().copy(teamId = "TestId"), HttpHeaders.EMPTY)
 
         Assertions.assertTrue(successReceiver.executed)
@@ -98,7 +99,7 @@ class CommandEndpointTests {
         val store = InMemoryTeamStore()
         store.put(Team.sample().copy(teamId = "TestTeamId"))
 
-        CommandEndpoint(listOf(third, second, first), store, mockk())
+        CommandEndpoint(listOf(third, second, first), TeamStoreTokenProvider(store), mockk())
             .receiveCommand(event, HttpHeaders.EMPTY)
 
         Assertions.assertEquals(0, first.currentOrder)

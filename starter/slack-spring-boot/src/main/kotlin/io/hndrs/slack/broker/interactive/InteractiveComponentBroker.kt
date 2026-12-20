@@ -2,13 +2,14 @@ package io.hndrs.slack.broker.interactive
 
 import com.google.gson.Gson
 import com.slack.api.util.json.GsonFactory
+import io.hndrs.slack.broker.credentials.SlackTokenProvider
+import io.hndrs.slack.broker.credentials.workspace
 import io.hndrs.slack.broker.dispatch
 import io.hndrs.slack.broker.interactive.views.ViewClosedPayload
 import io.hndrs.slack.broker.interactive.views.ViewClosedReceiver
 import io.hndrs.slack.broker.interactive.views.ViewSubmissionPayload
 import io.hndrs.slack.broker.interactive.views.ViewSubmissionReceiver
 import io.hndrs.slack.broker.security.VerificationMethodArgumentResolver
-import io.hndrs.slack.broker.store.team.TeamStore
 import org.slf4j.LoggerFactory
 import org.springframework.core.MethodParameter
 import org.springframework.http.HttpHeaders
@@ -23,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController
 class InteractiveComponentBroker(
     private val blockActionReceivers: Set<BlockActionReceiver>,
     private val viewClosedReceivers: Set<ViewClosedReceiver>,
-    private val teamStore: TeamStore,
+    private val tokens: SlackTokenProvider,
     private val submissions: Set<ViewSubmissionReceiver> = emptySet(),
     private val gson: Gson = GsonFactory.createSnakeCase(),
 ) {
@@ -39,7 +40,7 @@ class InteractiveComponentBroker(
     )
     fun receiveCommand(@InteractivePayload payloadJson: String, @RequestHeader headers: HttpHeaders) {
         val payload = gson.fromJson(payloadJson, Payload::class.java)
-        val team = this.teamStore.findById(payload.team.id)
+        val team = this.tokens.workspace(payload.team.id)
 
         when (payload.type) {
             BlockActionPayload.TYPE -> {

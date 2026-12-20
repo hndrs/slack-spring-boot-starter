@@ -1,5 +1,7 @@
 package io.hndrs.slack.broker.event.http
 
+import io.hndrs.slack.broker.credentials.SlackTokenProvider
+import io.hndrs.slack.broker.credentials.workspace
 import io.hndrs.slack.broker.dispatch
 import io.hndrs.slack.broker.event.EventHandler
 import io.hndrs.slack.broker.event.EventRequest
@@ -7,7 +9,6 @@ import io.hndrs.slack.broker.event.SlackChallenge
 import io.hndrs.slack.broker.event.SlackEvent
 import io.hndrs.slack.broker.store.event.EventStore
 import io.hndrs.slack.broker.store.team.Team
-import io.hndrs.slack.broker.store.team.TeamStore
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -23,14 +24,14 @@ import org.springframework.web.bind.annotation.RestController
  * EventBroker that forwards all incoming [SlackEvent]s to the [EventHandler]s
  *
  * @property handlers
- * @property teamStore
+ * @property tokens
  * @property eventStore
  */
 @SuppressWarnings("detekt:TooGenericExceptionCaught")
 @RestController
 class EventEndpoint(
     private val handlers: List<EventHandler>,
-    private val teamStore: TeamStore,
+    private val tokens: SlackTokenProvider,
     private val eventStore: EventStore,
 ) {
 
@@ -50,7 +51,7 @@ class EventEndpoint(
         if (event is SlackEvent) {
             try {
                 eventStore.process(event) {
-                    invoke(event, headers, teamStore.findById(event.teamId))
+                    invoke(event, headers, tokens.workspace(event.teamId))
                 }
             } catch (failure: Exception) {
                 throw EventDeliveryException(failure)

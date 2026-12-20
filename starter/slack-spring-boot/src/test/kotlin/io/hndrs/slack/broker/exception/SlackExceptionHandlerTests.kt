@@ -5,6 +5,7 @@ import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
 import io.hndrs.slack.broker.command.SlashCommandArgumentResolver
+import io.hndrs.slack.broker.credentials.TeamStoreTokenProvider
 import io.hndrs.slack.broker.extensions.sample
 import io.hndrs.slack.broker.sample
 import io.hndrs.slack.broker.security.VerificationException
@@ -12,6 +13,7 @@ import io.hndrs.slack.broker.store.team.InMemoryTeamStore
 import io.hndrs.slack.broker.store.team.Team
 import io.hndrs.slack.broker.toParameterMap
 import io.mockk.mockk
+import java.time.Instant
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
@@ -22,7 +24,6 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.util.LinkedMultiValueMap
-import java.time.Instant
 
 /**
  * handles slack-specific exceptions
@@ -137,7 +138,7 @@ internal class SlackExceptionHandlerTests {
         }
 
         private fun commandBroker(exception: Exception): CommandEndpoint {
-            return CommandEndpoint(listOf(ErrorCommand(exception)), inMemoryTeamStore, mockk())
+            return CommandEndpoint(listOf(ErrorCommand(exception)), TeamStoreTokenProvider(inMemoryTeamStore), mockk())
         }
 
         class ErrorCommand(private val exception: Exception) : CommandHandler {

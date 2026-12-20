@@ -24,7 +24,7 @@ class EventEndpointAutoConfigurationTest {
             .withBean(InMemoryEventStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
-                    BaseAutoConfiguration::class.java,
+                    BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java,
                     EventEndpointAutoConfiguration::class.java
                 )
             )
@@ -41,7 +41,7 @@ class EventEndpointAutoConfigurationTest {
             .withBean(InMemoryEventStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
-                    BaseAutoConfiguration::class.java,
+                    BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java,
                     EventEndpointAutoConfiguration::class.java
                 )
             )

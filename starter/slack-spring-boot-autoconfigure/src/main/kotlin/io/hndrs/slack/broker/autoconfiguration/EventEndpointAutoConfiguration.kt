@@ -1,11 +1,11 @@
 package io.hndrs.slack.broker.autoconfiguration
 
 import io.hndrs.slack.broker.autoconfiguration.credentials.SlackSigningSecret
+import io.hndrs.slack.broker.credentials.SlackTokenProvider
 import io.hndrs.slack.broker.event.EventHandler
 import io.hndrs.slack.broker.event.http.EventArgumentResolver
 import io.hndrs.slack.broker.event.http.EventEndpoint
 import io.hndrs.slack.broker.store.event.EventStore
-import io.hndrs.slack.broker.store.team.TeamStore
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.web.method.support.HandlerMethodArgumentResolver
@@ -27,10 +27,10 @@ open class EventEndpointAutoConfiguration(
     open fun eventEndpoint(
         eventHandlers: List<EventHandler>,
         registry: SlackHandlerRegistry,
-        teamStore: TeamStore,
+        tokens: SlackTokenProvider,
         eventStore: EventStore,
     ): EventEndpoint {
         registry.events.addAll(eventHandlers)
-        return EventEndpoint(registry.events, teamStore, eventStore)
+        return EventEndpoint(registry.events, tokens, eventStore)
     }
 }

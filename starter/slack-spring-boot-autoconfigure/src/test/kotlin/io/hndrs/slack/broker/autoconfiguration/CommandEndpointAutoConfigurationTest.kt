@@ -23,7 +23,7 @@ class CommandEndpointAutoConfigurationTest {
             .withBean(InMemoryTeamStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
-                    BaseAutoConfiguration::class.java,
+                    BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java,
                     CommandEndpointAutoConfiguration::class.java
                 )
             )
@@ -39,7 +39,7 @@ class CommandEndpointAutoConfigurationTest {
             .withBean(InMemoryTeamStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
-                    BaseAutoConfiguration::class.java,
+                    BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java,
                     CommandEndpointAutoConfiguration::class.java
                 )
             )
@@ -55,7 +55,7 @@ class CommandEndpointAutoConfigurationTest {
             .withBean(InMemoryTeamStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
-                    BaseAutoConfiguration::class.java,
+                    BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java,
                     CommandEndpointAutoConfiguration::class.java
                 )
             )
@@ -74,7 +74,7 @@ class CommandEndpointAutoConfigurationTest {
             .withBean(InMemoryTeamStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
-                    BaseAutoConfiguration::class.java,
+                    BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java,
                     CommandEndpointAutoConfiguration::class.java
                 )
             )

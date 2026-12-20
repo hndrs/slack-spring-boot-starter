@@ -17,7 +17,7 @@ class InstallationAutoConfigurationTests {
         )
         .withConfiguration(
             AutoConfigurations.of(
-                BaseAutoConfiguration::class.java,
+                BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java,
                 InstallationEndpointAutoConfiguration::class.java,
                 TeamStoreAutoconfiguration::class.java,
                 WebMvcAutoConfiguration::class.java

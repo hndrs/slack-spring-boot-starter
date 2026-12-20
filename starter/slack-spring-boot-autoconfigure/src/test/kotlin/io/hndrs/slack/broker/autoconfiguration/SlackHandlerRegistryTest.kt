@@ -7,11 +7,13 @@ import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
 import io.hndrs.slack.broker.command.UnknownCommandHandler
+import io.hndrs.slack.broker.credentials.SlackTokenProvider
 import io.hndrs.slack.broker.store.team.InMemoryTeamStore
 import io.hndrs.slack.broker.store.team.Team
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.util.function.Supplier
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -21,7 +23,6 @@ import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpHeaders
-import java.util.function.Supplier
 
 class SlackHandlerRegistryTest {
     class LazyHandler {
@@ -44,7 +45,13 @@ class SlackHandlerRegistryTest {
     }
 
     private val context = WebApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(BaseAutoConfiguration::class.java, CommandEndpointAutoConfiguration::class.java))
+        .withConfiguration(
+            AutoConfigurations.of(
+                BaseAutoConfiguration::class.java,
+                SlackCredentialsAutoConfiguration::class.java,
+                CommandEndpointAutoConfiguration::class.java,
+            )
+        )
         .withBean(InMemoryTeamStore::class.java)
 
     open class Commands : CommandHandler {
@@ -87,6 +94,35 @@ class SlackHandlerRegistryTest {
                 verify(exactly = 0) { fallback.onUnknownCommand(any(), any(), any()) }
                 endpoint.receiveCommand(command.copy(command = "/missing"), headers)
                 verify(exactly = 1) { fallback.onUnknownCommand(any(), any(), any()) }
+            }
+    }
+
+    @Test
+    fun customTokenProviderNeedsNoInstallationAndResolvesPerRequest() {
+        val commands = Commands()
+        val methods = mockk<MethodsClient>()
+        val slack = mockk<Slack> {
+            every { methods("token-T1") } returns methods
+            every { methods("token-T2") } returns methods
+        }
+        val requests = mutableListOf<String>()
+        val tokens = SlackTokenProvider { id ->
+            requests.add(id)
+            "token-$id"
+        }
+        context.withBean(Commands::class.java, Supplier { commands })
+            .withBean(Slack::class.java, Supplier { slack })
+            .withBean(SlackTokenProvider::class.java, Supplier { tokens })
+            .run {
+                val endpoint = it.getBean(CommandEndpoint::class.java)
+                for (id in listOf("T1", "T2")) {
+                    val command = SlashCommand("", id, "", "", "", "", "", "/hello", "hi", "", "", null, null, "")
+                    endpoint.receiveCommand(command, HttpHeaders.EMPTY)
+                }
+                assertEquals(listOf("T1", "T2"), requests)
+                verify(exactly = 1) { slack.methods("token-T1") }
+                verify(exactly = 1) { slack.methods("token-T2") }
+                assertSame(methods, commands.client)
             }
     }
 

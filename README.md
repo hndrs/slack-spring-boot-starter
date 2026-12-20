@@ -10,16 +10,21 @@ Run `./gradlew check publishToMavenLocal` and add `mavenLocal()` to your consume
 implementation("io.hndrs.slack:slack-spring-boot-starter:4.0.0-SNAPSHOT")
 ```
 
-For inbound requests set `slack.application.signing-secret` or `SLACK_APP_SIGNING_SECRET`. Only OAuth installation requires the client ID and client secret too. Configure the full set together under `slack.application` or with `SLACK_APP_CLIENT_ID`, `SLACK_APP_CLIENT_SECRET` and `SLACK_APP_SIGNING_SECRET`. A custom `CredentialsProvider` overrides the default chain.
+For inbound requests set `slack.application.signing-secret` or `SLACK_APP_SIGNING_SECRET`. If you enable OAuth installation, also set `slack.application.client-id` and `slack.application.client-secret` or `SLACK_APP_CLIENT_ID` and `SLACK_APP_CLIENT_SECRET`. Use credentials from the same Slack app.
 
-The starter looks up each workspace in a `TeamStore`. For one workspace, register a bean with the Slack team ID and bot token.
+By default the starter loads the current token and workspace name from `TeamStore` on each delivery. For a single workspace, you can supply a token directly without storing an installation.
 
 ```kotlin
+import io.hndrs.slack.broker.credentials.SlackTokenProvider
+
 @Bean
-fun teamStore(
-    @Value("\${SLACK_TEAM_ID}") id: String,
+fun slackTokenProvider(
+    @Value("\${SLACK_TEAM_ID}") allowedTeam: String,
     @Value("\${SLACK_BOT_TOKEN}") token: String,
-): TeamStore = InMemoryTeamStore().apply { put(Team(id, null, token)) }
+) = SlackTokenProvider { teamId ->
+    require(teamId == allowedTeam) { "Unexpected Slack workspace" }
+    token
+}
 ```
 
 Map the Slack slash command to your public HTTPS endpoint at `/commands`. Give the app the scopes required by the command and its API calls. Enable Spring async execution with `@EnableAsync` for the following example.
@@ -36,6 +41,18 @@ class Greetings {
 ```
 
 The starter supplies the official `com.slack.api.methods.MethodsClient` using the requesting team's token. The [sample](samples/slack-spring-boot-starter-sample) includes both registration styles.
+
+## Credential providers
+
+Register any of these interfaces from `io.hndrs.slack.broker.credentials` as a Spring bean to replace just that default.
+
+| Bean | When the starter calls it |
+| --- | --- |
+| `SigningSecretProvider` | MVC request verification shares the result of `signingSecret()` across endpoints. |
+| `OAuthCredentialsProvider` | The installation endpoint calls `credentials()` for an `OAuthCredentials(clientId, clientSecret)` when enabled. |
+| `SlackTokenProvider` | Commands, events and interactive callbacks use `resolve(teamId)` for the workspace bot token. |
+
+A token lambda supplies a `Team` with a null workspace name. Override `resolveTeam(teamId)` to provide metadata in the same lookup. Dispatch rejects blank tokens and mismatched workspace IDs.
 
 ## Handler contracts
 
@@ -83,6 +100,8 @@ slack:
 Inject `io.hndrs.slack.webhook.SlackWebhooks` and call `send("alerts", "Deployment complete")` or pass an SDK `Payload` for Block Kit. Use `respond(command.responseUrl, payload)` only with verified Slack response URLs. Delivery is synchronous. Handle `WebhookDeliveryException` for transport and non-2xx errors. Treat webhook URLs as secrets.
 
 ## Migrating from 3.0
+
+- Replace custom `CredentialsProvider` implementations with the [individual providers](#credential-providers). The starter no longer reads `~/.slack/credentials` automatically. To keep a local properties file, use the `slack.application.*` keys above and set `spring.config.import=optional:file:${user.home}/.slack/credentials[.properties]`.
 
 - Replace `SlackClient` and `SpringSlackClient` with the SDK's `Slack` bean and `slack.methods(team.accessToken)`. Replace custom message models with SDK models.
 - Move `SlashCommandReceiver.onReceiveSlashCommand` to `CommandHandler.onSlashCommand` and change the parameter from `SlackCommand` to `SlashCommand`. Replace `EventReceiver` with `EventHandler` and split interactive receivers by payload type.

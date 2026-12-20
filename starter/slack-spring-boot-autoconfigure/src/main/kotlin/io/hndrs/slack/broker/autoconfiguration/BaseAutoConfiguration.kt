@@ -1,9 +1,6 @@
 package io.hndrs.slack.broker.autoconfiguration
 
 import com.slack.api.Slack
-import io.hndrs.slack.broker.autoconfiguration.credentials.CredentialsProvider
-import io.hndrs.slack.broker.autoconfiguration.credentials.DefaultCredentialsProviderChain
-import io.hndrs.slack.broker.autoconfiguration.credentials.SlackSigningSecret
 import io.hndrs.slack.broker.exception.SlackExceptionHandler
 import io.hndrs.slack.broker.receiver.SL4JLoggingHandler
 import org.springframework.boot.autoconfigure.AutoConfiguration
@@ -23,18 +20,6 @@ open class BaseAutoConfiguration {
         beans: org.springframework.beans.factory.config.ConfigurableListableBeanFactory,
         slack: Slack,
     ) = SlackHandlerRegistry(beans, slack)
-
-    /**
-     * Registers a default credentials-provider chain if no different one is registered
-     */
-    @ConditionalOnMissingBean
-    @Bean
-    open fun slackCredentialsProvider(environment: org.springframework.core.env.Environment): CredentialsProvider {
-        return DefaultCredentialsProviderChain(environment)
-    }
-
-    @Bean
-    open fun slackSigningSecret(provider: CredentialsProvider) = SlackSigningSecret(provider)
 
     /**
      * Registers a [Slack] if no different client is registered
