@@ -19,6 +19,14 @@ import java.net.InetSocketAddress
 
 class SlackWebhooksTest {
     @Test
+    fun globalSwitchDisablesWebhooks() {
+        ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(SlackWebhookAutoConfiguration::class.java))
+            .withPropertyValues("slack.enabled=false")
+            .run { assertTrue(it.getBeansOfType(SlackWebhooks::class.java).isEmpty()) }
+    }
+
+    @Test
     fun responseUrlsDeliverTheOriginalPayloadOnlyToSlack() {
         val client = mockk<Slack>()
         val hooks = SlackWebhooks(client, emptyMap())

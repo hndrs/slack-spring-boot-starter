@@ -34,7 +34,7 @@ class InteractiveComponentBroker(
      */
     @ResponseStatus(HttpStatus.OK)
     @PostMapping(
-        path = ["/interactive-components"],
+        path = ["\${slack.interactivity.path:/interactive-components}"],
         consumes = [MediaType.APPLICATION_FORM_URLENCODED_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE]
     )

@@ -7,6 +7,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Limit HTTP controllers to servlet MVC applications and allow individual overrides, paths and switches. Disable the entire starter with `slack.enabled=false`.
+- Move command settings to `slack.commands` and installation settings to `slack.oauth`. OAuth now requires `slack.oauth.enabled=true`.
+- Discover interface and annotation handlers independently of HTTP. Configure the in-memory event store with `slack.store.event.capacity` and `slack.store.event.ttl`.
 - Replace the combined credentials chain with independent `SigningSecretProvider`, `OAuthCredentialsProvider` and `SlackTokenProvider` beans.
 - Load `~/.slack/credentials` as a fallback using `slack.application.*` keys. Environment variables override application files.
 - Configure a single workspace with `SLACK_TEAM_ID` and `SLACK_BOT_TOKEN` or use `TeamStore` for multiple installations.

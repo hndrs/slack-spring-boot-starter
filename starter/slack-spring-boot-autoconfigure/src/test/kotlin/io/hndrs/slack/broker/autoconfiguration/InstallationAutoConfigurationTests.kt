@@ -12,8 +12,9 @@ class InstallationAutoConfigurationTests {
 
     private val contextRunner = TestApplicationContext.base()
         .withSystemProperties(
-            "slack.installation-endpoint.error-redirect-url:http://localhost:8080/installation/error",
-            "slack.installation-endpoint.success-redirect-url:http://localhost:8080/installation/success"
+            "slack.oauth.enabled=true",
+            "slack.oauth.error-redirect-url:http://localhost:8080/installation/error",
+            "slack.oauth.success-redirect-url:http://localhost:8080/installation/success"
         )
         .withConfiguration(
             AutoConfigurations.of(

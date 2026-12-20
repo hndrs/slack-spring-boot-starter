@@ -5,6 +5,7 @@ import com.slack.api.webhook.Payload
 import com.slack.api.webhook.WebhookResponse
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.AutoConfiguration
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -18,6 +19,7 @@ class WebhookProperties(val webhooks: Map<String, Destination> = emptyMap()) {
 }
 
 @AutoConfiguration
+@ConditionalOnBooleanProperty(prefix = "slack", name = ["enabled"], matchIfMissing = true)
 @EnableConfigurationProperties(WebhookProperties::class)
 class SlackWebhookAutoConfiguration {
     @Bean

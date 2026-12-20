@@ -41,6 +41,12 @@ class SlackHandlerRegistry(
     internal val closed = mutableSetOf<ViewClosedReceiver>()
 
     override fun afterSingletonsInstantiated() {
+        commands.addAll(handlers(CommandHandler::class.java))
+        events.addAll(handlers(EventHandler::class.java))
+        actions.addAll(handlers(BlockActionReceiver::class.java))
+        submissions.addAll(handlers(ViewSubmissionReceiver::class.java))
+        closed.addAll(handlers(ViewClosedReceiver::class.java))
+
         for (name in beans.getBeanNamesForType(Any::class.java, false, false)) {
             val existing = beans.getSingleton(name)
             val type = existing?.let(AopUtils::getTargetClass) ?: beans.getType(name, false) ?: continue
@@ -50,6 +56,9 @@ class SlackHandlerRegistry(
             for (method in methods) register(name, method)
         }
     }
+
+    private fun <T : Any> handlers(type: Class<T>): List<T> =
+        beans.getBeanProvider(type).orderedStream().toList()
 
     private fun validate(method: Method, payload: Class<*>) {
         val allowed = setOf(payload, Team::class.java, MethodsClient::class.java, HttpHeaders::class.java)

@@ -28,7 +28,7 @@ class CommandEndpoint(
      */
     @ResponseStatus(HttpStatus.OK)
     @PostMapping(
-        "/commands",
+        "\${slack.commands.path:/commands}",
         consumes = ["application/x-www-form-urlencoded"],
         produces = [MediaType.APPLICATION_JSON_VALUE]
     )

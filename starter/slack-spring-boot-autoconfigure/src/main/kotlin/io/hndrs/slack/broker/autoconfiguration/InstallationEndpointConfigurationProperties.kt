@@ -4,6 +4,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 
 @ConfigurationProperties(prefix = InstallationEndpointConfigurationProperties.PREFIX)
 data class InstallationEndpointConfigurationProperties(
+    val enabled: Boolean = false,
+    val path: String = "/installation",
     /**
      redirect url that is used when an installation is successful
      */
@@ -16,6 +18,6 @@ data class InstallationEndpointConfigurationProperties(
 ) {
 
     companion object {
-        const val PREFIX = "slack.installation-endpoint"
+        const val PREFIX = "slack.oauth"
     }
 }

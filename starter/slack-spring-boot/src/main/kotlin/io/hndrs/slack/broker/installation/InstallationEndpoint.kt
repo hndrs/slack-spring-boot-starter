@@ -37,7 +37,7 @@ class InstallationEndpoint(
      * and saves the response into the TeamStore
      */
     @Suppress("UnusedPrivateMember")
-    @GetMapping(value = ["/installation"])
+    @GetMapping(value = ["\${slack.oauth.path:/installation}"])
     fun onInstall(@RequestParam("code") code: String, @RequestParam("state") state: String, session: HttpSession): RedirectView {
         if (!InstallationState.consume(session, state)) return RedirectView(config.errorRedirectUrl)
         return try {

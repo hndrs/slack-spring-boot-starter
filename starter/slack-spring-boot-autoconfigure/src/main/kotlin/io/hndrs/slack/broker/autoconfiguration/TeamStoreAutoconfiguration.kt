@@ -8,12 +8,14 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.boot.autoconfigure.AutoConfiguration
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 
 /**
  * AutoConfiguration that registers a [TeamStore]
  */
 @EnableConfigurationProperties(TeamStoreConfigurationProperties::class)
 @AutoConfiguration
+@ConditionalOnBooleanProperty(prefix = "slack", name = ["enabled"], matchIfMissing = true)
 open class TeamStoreAutoconfiguration {
 
     /**

@@ -4,6 +4,7 @@ import com.slack.api.Slack
 import io.hndrs.slack.broker.exception.SlackExceptionHandler
 import io.hndrs.slack.broker.receiver.SL4JLoggingHandler
 import org.springframework.boot.autoconfigure.AutoConfiguration
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
@@ -12,6 +13,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Lazy
 
 @AutoConfiguration
+@ConditionalOnBooleanProperty(prefix = "slack", name = ["enabled"], matchIfMissing = true)
 @EnableConfigurationProperties(BaseConfigurationProperties::class)
 open class BaseAutoConfiguration {
     @Bean
@@ -35,6 +37,7 @@ open class BaseAutoConfiguration {
      */
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     @Bean
+    @ConditionalOnMissingBean
     open fun slackExceptionHandler(): SlackExceptionHandler {
         return SlackExceptionHandler()
     }
@@ -51,7 +54,8 @@ open class BaseAutoConfiguration {
         matchIfMissing = true
     )
     @Bean
-    open fun sL4JLoggingReceiver(): SL4JLoggingHandler {
+    @ConditionalOnMissingBean
+    open fun slackLoggingHandler(): SL4JLoggingHandler {
         return SL4JLoggingHandler()
     }
 

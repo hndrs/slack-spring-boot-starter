@@ -11,6 +11,7 @@ import org.springframework.core.env.StandardEnvironment.SYSTEM_ENVIRONMENT_PROPE
 
 class SlackEnvironmentPostProcessor : EnvironmentPostProcessor {
     override fun postProcessEnvironment(environment: ConfigurableEnvironment, application: SpringApplication) {
+        if (!environment.getProperty("slack.enabled", Boolean::class.java, true)) return
         val sources = environment.propertySources
         sources[SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME]?.let { system ->
             val aliases = keys.mapNotNull { (key, variable) -> system.getProperty(variable)?.let { key to it } }

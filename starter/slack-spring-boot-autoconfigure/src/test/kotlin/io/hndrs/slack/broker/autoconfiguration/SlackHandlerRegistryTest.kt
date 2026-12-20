@@ -34,7 +34,7 @@ class SlackHandlerRegistryTest {
     @Test
     fun lazyCommandIsDiscoveredWithoutInstantiation() {
         context.withBean("probe", LazyHandler::class.java, Supplier { LazyHandler() }, { it.isLazyInit = true })
-            .withPropertyValues("slack.command-endpoint.unknown-command.enabled=false")
+            .withPropertyValues("slack.commands.unknown-command.enabled=false")
             .run {
                 assertTrue(!it.beanFactory.containsSingleton("probe"))
                 it.getBean(InMemoryTeamStore::class.java).put(Team("T", null, "test"))

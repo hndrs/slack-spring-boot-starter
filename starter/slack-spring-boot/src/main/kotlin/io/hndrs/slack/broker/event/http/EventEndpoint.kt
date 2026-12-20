@@ -40,7 +40,7 @@ class EventEndpoint(
      */
     @ResponseStatus(HttpStatus.OK)
     @PostMapping(
-        "/events",
+        "\${slack.events.path:/events}",
         consumes = [MediaType.APPLICATION_JSON_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE]
     )

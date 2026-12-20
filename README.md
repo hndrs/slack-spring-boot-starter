@@ -65,6 +65,29 @@ Register any of these interfaces from `io.hndrs.slack.broker.credentials` as a S
 
 A token lambda supplies a `Team` with a null workspace name. Override `resolveTeam(teamId)` to provide metadata in the same lookup. Dispatch rejects blank tokens and mismatched workspace IDs.
 
+## HTTP endpoints
+
+The starter registers these controllers in servlet MVC applications. Set the corresponding `.enabled` property to turn each controller on or off. Override `.path` to change its URL and update the matching URL in Slack.
+
+| Property prefix | Enabled by default | Default path |
+| --- | --- | --- |
+| `slack.commands` | Yes | `/commands` |
+| `slack.events` | Yes | `/events` |
+| `slack.interactivity` | Yes | `/interactive-components` |
+| `slack.oauth` | No | `/installation` |
+
+For example, to accept only events at `/bot/events`, use the following settings alongside your signing secret.
+
+```properties
+slack.commands.enabled=false
+slack.interactivity.enabled=false
+slack.events.path=/bot/events
+```
+
+With all three signed endpoints off, MVC can start without a signing secret. Non-web applications can discover handlers without registering controllers. Providing your own bean of the corresponding controller type replaces the default. Use `slack.enabled=false` to disable all Slack auto-configuration, including webhooks and local credential discovery.
+
+Set `slack.commands.unknown-command.enabled=false` to disable the default response to unknown commands. Set `slack.logging.enabled=false` to disable the built-in logging handler.
+
 ## Handler contracts
 
 | Slack request | POST path | Annotation in `io.hndrs.slack.broker.annotation` | Interface |
@@ -93,7 +116,7 @@ class HelpCommand : CommandHandler {
 
 Every matching handler runs. Lower order values run first. Use Spring `@Order` on mapped methods, `order()` on command/event handlers and `Ordered` on interactive receivers. Avoid registering the same operation twice. The endpoint acknowledges once after synchronous dispatch. Keep work within Slack's three-second budget or delegate to an executor or queue. Async completion order is independent of dispatch order. Modal submissions currently receive an empty acknowledgement.
 
-Requests are verified against the raw body before decoding. Avoid filters that consume form data first. The default event store remembers up to 10,000 IDs for ten minutes per process. An event ID is recorded after synchronous dispatch succeeds. A completed duplicate receives HTTP 200. The in-memory store rejects concurrent duplicates with HTTP 503 while the first delivery is in progress. Team lookup, store or handler failures also return HTTP 503 and allow redelivery.
+Requests are verified against the raw body before decoding. Avoid filters that consume form data first. The default event store remembers up to 10,000 IDs for ten minutes per process. Tune these limits with `slack.store.event.capacity` and `slack.store.event.ttl` (for example, `15m`). An event ID is recorded after synchronous dispatch succeeds. A completed duplicate receives HTTP 200. The in-memory store rejects concurrent duplicates with HTTP 503 while the first delivery is in progress. Team lookup, store or handler failures also return HTTP 503 and allow redelivery.
 
 A retry runs the entire event again. Make side effects idempotent by event ID. Interface handlers can return `false` from `shouldThrowException` to acknowledge a best-effort failure and continue. Async failures after dispatch require application-level retries. Custom stores inherit a single-instance, serialized implementation of `EventStore.process`. For multiple replicas, override it with atomic claims in shared storage, release on failure and record completion on success.
 
@@ -115,7 +138,7 @@ Inject `io.hndrs.slack.webhook.SlackWebhooks` and call `send("alerts", "Deployme
 - Replace custom `CredentialsProvider` implementations with the [individual providers](#credential-providers). In `~/.slack/credentials`, rename the old `slack_app_*` entries to the `slack.application.*` keys above. Spring application settings and environment variables now override the local file.
 - Replace `SlackClient` and `SpringSlackClient` with the SDK's `Slack` bean and `slack.methods(team.accessToken)`. Replace custom message models with SDK models.
 - Move `SlashCommandReceiver.onReceiveSlashCommand` to `CommandHandler.onSlashCommand` and change the parameter from `SlackCommand` to `SlashCommand`. Replace `EventReceiver` with `EventHandler` and split interactive receivers by payload type.
-- Check Slack's request URLs against the table above. Enable OAuth by setting both `slack.installation-endpoint.success-redirect-url` and `slack.installation-endpoint.error-redirect-url`. Generate the Slack authorization URL's state with `InstallationState.issue(session)`. The callback at `GET /installation` requires the same browser session and consumes the state once within ten minutes.
+- Check Slack's request URLs against the table above. Move `slack.command-endpoint.*` to `slack.commands.*` and `slack.installation-endpoint.*` to `slack.oauth.*`. Enable OAuth explicitly with `slack.oauth.enabled=true` and set both `slack.oauth.success-redirect-url` and `slack.oauth.error-redirect-url`. Generate the Slack authorization URL's state with `InstallationState.issue(session)`. The callback at `GET /installation` requires the same browser session and consumes the state once within ten minutes.
 - Provide a durable `TeamStore` for production installations. The default store is in memory. The development file store writes tokens to disk in plaintext.
 - Use the Boot 4 dependency platform and Jackson 3. Applications using Actuator must add it explicitly.
 
