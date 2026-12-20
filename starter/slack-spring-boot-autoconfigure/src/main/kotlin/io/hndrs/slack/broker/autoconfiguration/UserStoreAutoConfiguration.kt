@@ -6,6 +6,7 @@ import io.hndrs.slack.broker.store.user.InMemoryUserStore
 import io.hndrs.slack.broker.store.user.UserInstallationHandler
 import io.hndrs.slack.broker.store.user.UserStore
 import org.springframework.boot.autoconfigure.AutoConfiguration
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -18,6 +19,7 @@ import org.springframework.context.annotation.Bean
  */
 @EnableConfigurationProperties(UserStoreConfigurationProperties::class)
 @AutoConfiguration
+@ConditionalOnBooleanProperty(prefix = "slack", name = ["enabled"], matchIfMissing = true)
 open class UserStoreAutoConfiguration {
 
     /**

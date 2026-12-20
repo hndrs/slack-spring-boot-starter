@@ -57,8 +57,9 @@ class SigningSecretTests {
     fun oauthRequiresClientCredentials() {
         context.withPropertyValues(
             "slack.application.signing-secret=only",
-            "slack.installation-endpoint.error-redirect-url=https://example.org/error",
-            "slack.installation-endpoint.success-redirect-url=https://example.org/ok",
+            "slack.oauth.enabled=true",
+            "slack.oauth.error-redirect-url=https://example.org/error",
+            "slack.oauth.success-redirect-url=https://example.org/ok",
         ).run {
             assertCredentialFailure(it.startupFailure)
         }
@@ -82,8 +83,9 @@ class SigningSecretTests {
         context.withBean(OAuthCredentialsProvider::class.java, Supplier { provider })
             .withPropertyValues(
                 "slack.application.signing-secret=signed",
-                "slack.installation-endpoint.error-redirect-url=https://example.org/error",
-                "slack.installation-endpoint.success-redirect-url=https://example.org/ok",
+                "slack.oauth.enabled=true",
+                "slack.oauth.error-redirect-url=https://example.org/error",
+                "slack.oauth.success-redirect-url=https://example.org/ok",
             ).run {
                 assertNull(it.startupFailure)
                 assertEquals(1, it.getBeansOfType(InstallationEndpoint::class.java).size)

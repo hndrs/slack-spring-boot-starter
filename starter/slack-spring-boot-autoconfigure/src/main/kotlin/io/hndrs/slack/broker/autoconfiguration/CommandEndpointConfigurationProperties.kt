@@ -4,6 +4,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 
 @ConfigurationProperties(prefix = CommandEndpointConfigurationProperties.PREFIX)
 data class CommandEndpointConfigurationProperties(
+    val enabled: Boolean = true,
+    val path: String = "/commands",
     val unknownCommand: UnknownCommand = UnknownCommand(),
 ) {
 
@@ -20,7 +22,7 @@ data class CommandEndpointConfigurationProperties(
     )
 
     companion object {
-        const val PREFIX = "slack.command-endpoint"
+        const val PREFIX = "slack.commands"
         const val UNKNOWN_COMMAND_PREFIX = "$PREFIX.unknown-command"
     }
 }

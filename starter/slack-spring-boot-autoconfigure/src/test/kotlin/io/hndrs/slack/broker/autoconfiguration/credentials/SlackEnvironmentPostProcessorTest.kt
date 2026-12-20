@@ -97,6 +97,15 @@ class SlackEnvironmentPostProcessorTest {
     }
 
     @Test
+    fun globalSwitchSkipsFileAndAliases() {
+        writeCredentials()
+        start("--slack.enabled=false", variables = mapOf("SLACK_APP_SIGNING_SECRET" to "ci")).use {
+            assertNull(it.environment.getProperty("slack.application.signing-secret"))
+            assertNull(it.environment.getProperty("slack.application.bot-token"))
+        }
+    }
+
+    @Test
     fun fileIsOptionalAndCanBeDisabled() {
         start().use { assertNull(it.environment.getProperty("slack.application.signing-secret")) }
         writeCredentials()

@@ -9,6 +9,7 @@ import io.hndrs.slack.broker.credentials.SlackTokenProvider
 import io.hndrs.slack.broker.credentials.TeamStoreTokenProvider
 import io.hndrs.slack.broker.store.team.TeamStore
 import org.springframework.boot.autoconfigure.AutoConfiguration
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -25,6 +26,7 @@ class SlackApplicationProperties {
 }
 
 @AutoConfiguration
+@ConditionalOnBooleanProperty(prefix = "slack", name = ["enabled"], matchIfMissing = true)
 @EnableConfigurationProperties(SlackApplicationProperties::class)
 class SlackCredentialsAutoConfiguration {
     @Bean
