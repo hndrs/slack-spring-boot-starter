@@ -1,5 +1,6 @@
 package io.hndrs.slack.broker.autoconfiguration.credentials
 
+import io.hndrs.slack.broker.credentials.SlackCredentialException
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -9,9 +10,9 @@ internal class CredentialsFailureAnalyzerTest {
 
     @Test
     @DisplayName("Application Credentials Exceptions")
-    fun testFailureAnalyzerWhenCauseApplicationCredentialsException() {
+    fun testFailureAnalyzerWhenCauseSlackCredentialException() {
         val beanInstantiationException =
-            BeanInstantiationException(String::class.java, "Message", ApplicationCredentialsException("Any Reason"))
+            BeanInstantiationException(String::class.java, "Message", SlackCredentialException("Any Reason"))
 
         val analyze = CredentialsFailureAnalyzer().analyze(beanInstantiationException)
         Assertions.assertNotNull(analyze)
@@ -19,7 +20,7 @@ internal class CredentialsFailureAnalyzerTest {
 
     @Test
     @DisplayName("Other Exceptions")
-    fun testFailureAnalyzerWhenCauseNotApplicationCredentialsException() {
+    fun testFailureAnalyzerWhenCauseNotSlackCredentialException() {
         val beanInstantiationException =
             BeanInstantiationException(String::class.java, "Message", IllegalStateException())
 

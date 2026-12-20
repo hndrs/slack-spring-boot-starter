@@ -12,7 +12,7 @@ interface TeamStore {
     fun findById(id: String): Team
 
     /**
-     * Adds a [Team] to the Database
+     * Insert or replace the installation for this workspace, including its access token.
      * @param team the [Team] you want to add
      */
     fun put(team: Team)

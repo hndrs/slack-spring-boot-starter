@@ -41,13 +41,13 @@ class SlackHandlerRegistry(
     internal val closed = mutableSetOf<ViewClosedReceiver>()
 
     override fun afterSingletonsInstantiated() {
-        for (name in beans.singletonNames) {
-            val bean = beans.getSingleton(name) ?: continue
-            val type = AopUtils.getTargetClass(bean)
+        for (name in beans.getBeanNamesForType(Any::class.java, false, false)) {
+            val existing = beans.getSingleton(name)
+            val type = existing?.let(AopUtils::getTargetClass) ?: beans.getType(name, false) ?: continue
             val methods = MethodIntrospector.selectMethods(type, ReflectionUtils.MethodFilter {
                 it.annotations.any { annotation -> annotation.annotationClass in mappings }
             })
-            for (method in methods) register(bean, method)
+            for (method in methods) register(name, method)
         }
     }
 
@@ -59,12 +59,17 @@ class SlackHandlerRegistry(
         }
     }
 
-    private fun register(bean: Any, method: Method) {
+    private fun register(name: String, method: Method) {
         val mapping = method.annotations.single { it.annotationClass in mappings }
         val payload = mappings.getValue(mapping.annotationClass)
         validate(method, payload)
-        val invocable = AopUtils.selectInvocableMethod(method, bean.javaClass)
-        ReflectionUtils.makeAccessible(invocable)
+        // Resolve lazy beans only when a matching request arrives, retaining Spring advice.
+        val target by lazy {
+            val bean = beans.getBean(name)
+            val invocable = AopUtils.selectInvocableMethod(method, bean.javaClass)
+            ReflectionUtils.makeAccessible(invocable)
+            bean to invocable
+        }
         val priority = method.getAnnotation(Order::class.java)?.value ?: Ordered.HIGHEST_PRECEDENCE
         fun invoke(value: Any, headers: HttpHeaders, team: Team) {
             val args = method.parameterTypes.map {
@@ -75,6 +80,7 @@ class SlackHandlerRegistry(
                     else -> value
                 }
             }
+            val (bean, invocable) = target
             ReflectionUtils.invokeMethod(invocable, bean, *args.toTypedArray())
         }
         when (mapping) {

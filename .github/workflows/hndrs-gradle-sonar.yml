@@ -48,9 +48,6 @@ jobs:
 
       - name: analyse
         env:
-          SLACK_APP_CLIENT_ID: test-clientId
-          SLACK_APP_CLIENT_SECRET: test-clientSecret
-          SLACK_APP_SIGNING_SECRET: test-signingSecret
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Needed to get PR information, if any
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: ./gradlew check jacocoTestReport sonar --warn --no-daemon

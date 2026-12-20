@@ -16,6 +16,21 @@ class InMemoryEventStore(
     }
 
     private val events = linkedMapOf<String, Long>()
+    private val inFlight = mutableSetOf<String>()
+
+    override fun process(event: SlackEvent, delivery: Runnable) {
+        val id = event.eventId
+        synchronized(this) {
+            if (exists(id)) return
+            check(inFlight.add(id)) { "Slack event is already being processed" }
+        }
+        try {
+            delivery.run()
+            put(event)
+        } finally {
+            synchronized(this) { inFlight.remove(id) }
+        }
+    }
 
     init {
         require(capacity > 0 && ttl.toMillis() > 0)

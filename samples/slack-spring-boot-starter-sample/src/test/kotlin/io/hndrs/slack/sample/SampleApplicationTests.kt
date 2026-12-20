@@ -28,7 +28,7 @@ import javax.crypto.spec.SecretKeySpec
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = ["slack.store.team.type=memory", "slack.application.signing-secret=sample-secret",
-        "slack.application.client-id=test", "slack.application.client-secret=test", "debug=false"],
+        "slack.application.client-id=test", "slack.application.client-secret=test", "debug=false", "spring.main.lazy-initialization=true"],
 )
 @Import(SampleApplicationTests.Handlers::class)
 class SampleApplicationTests {
@@ -36,8 +36,30 @@ class SampleApplicationTests {
     @Autowired private lateinit var teams: TeamStore
     @Autowired private lateinit var handlers: Handlers
 
+    @Test
+    fun failedDeliveryCanBeRetriedUntilItSucceeds() {
+        val event = """
+            {"type":"event_callback","team_id":"retry","api_app_id":"A","token":"t",
+             "event_id":"retry-id","event_time":1,"event":{"type":"retry_test"}}
+        """.trimIndent()
+        assertEquals(401, post("events", event, signed = false))
+        assertEquals(503, post("events", event))
+        teams.put(Team("retry", null, "token"))
+        assertEquals(503, post("events", event))
+        repeat(2) { assertEquals(200, post("events", event)) }
+        assertEquals(2, handlers.attempts.get())
+    }
+
+
     class Handlers {
         val calls = ConcurrentLinkedQueue<String>()
+        val attempts = java.util.concurrent.atomic.AtomicInteger()
+
+        @SlackEvent("retry_test")
+        fun failOnce() {
+            check(attempts.incrementAndGet() > 1)
+        }
+
         @SlackCommand("/probe") fun probe(command: SlashCommand) { calls.add(command.text) }
         @SlackAction("button") fun button() { calls.add("button") }
         @SlackViewClosed("modal") fun closed() { calls.add("closed") }

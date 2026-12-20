@@ -4,7 +4,6 @@ import com.slack.api.util.json.GsonFactory
 import io.hndrs.slack.broker.extensions.sample
 import io.hndrs.slack.broker.interactive.views.ViewClosedPayload
 import io.hndrs.slack.broker.interactive.views.ViewClosedReceiver
-import io.hndrs.slack.broker.store.team.InMemoryTeamStore
 import io.hndrs.slack.broker.store.team.Team
 import io.kotest.matchers.shouldBe
 import io.mockk.every
@@ -22,9 +21,7 @@ class InteractiveComponentBrokerTest {
     private val underTest: InteractiveComponentBroker = InteractiveComponentBroker(
         blockActionReceivers = setOf(testBlockAction),
         viewClosedReceivers = setOf(testViewClosed),
-        teamStore = InMemoryTeamStore().apply {
-            put(team)
-        },
+        tokens = { team.accessToken },
         gson = spyk(GsonFactory.createSnakeCase()) {
             every { fromJson(any<String>(), BlockActionPayload::class.java) } returns mockk()
             every { fromJson(any<String>(), ViewClosedPayload::class.java) } returns mockk()

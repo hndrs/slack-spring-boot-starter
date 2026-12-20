@@ -1,8 +1,9 @@
 package io.hndrs.slack.broker.command
 
+import io.hndrs.slack.broker.credentials.SlackTokenProvider
+import io.hndrs.slack.broker.credentials.workspace
 import io.hndrs.slack.broker.dispatch
 import io.hndrs.slack.broker.receiver.SL4JLoggingHandler
-import io.hndrs.slack.broker.store.team.TeamStore
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -18,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 class CommandEndpoint(
     private val slackCommandReceivers: List<CommandHandler>,
-    private val teamStore: TeamStore,
+    private val tokens: SlackTokenProvider,
     private val unknownCommandHandler: UnknownCommandHandler? = null,
 ) {
 
@@ -32,7 +33,7 @@ class CommandEndpoint(
         produces = [MediaType.APPLICATION_JSON_VALUE]
     )
     fun receiveCommand(@Command slashCommand: SlashCommand, @RequestHeader headers: HttpHeaders) {
-        val team = this.teamStore.findById(slashCommand.teamId)
+        val team = this.tokens.workspace(slashCommand.teamId)
         slackCommandReceivers.dispatch(
             supports = { it.supportsCommand(slashCommand) },
             order = CommandHandler::order,

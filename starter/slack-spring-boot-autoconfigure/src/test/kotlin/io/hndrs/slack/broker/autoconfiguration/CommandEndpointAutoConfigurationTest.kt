@@ -19,10 +19,11 @@ class CommandEndpointAutoConfigurationTest {
     @Test
     fun `command endpoint registered`() {
         WebApplicationContextRunner()
+            .withPropertyValues("slack.application.signing-secret=test")
             .withBean(InMemoryTeamStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
-                    BaseAutoConfiguration::class.java,
+                    BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java,
                     CommandEndpointAutoConfiguration::class.java
                 )
             )
@@ -34,10 +35,11 @@ class CommandEndpointAutoConfigurationTest {
     @Test
     fun `default unknown command handler enabled`() {
         WebApplicationContextRunner()
+            .withPropertyValues("slack.application.signing-secret=test")
             .withBean(InMemoryTeamStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
-                    BaseAutoConfiguration::class.java,
+                    BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java,
                     CommandEndpointAutoConfiguration::class.java
                 )
             )
@@ -49,10 +51,11 @@ class CommandEndpointAutoConfigurationTest {
     @Test
     fun `default unknown command handler disabled`() {
         WebApplicationContextRunner()
+            .withPropertyValues("slack.application.signing-secret=test")
             .withBean(InMemoryTeamStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
-                    BaseAutoConfiguration::class.java,
+                    BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java,
                     CommandEndpointAutoConfiguration::class.java
                 )
             )
@@ -67,10 +70,11 @@ class CommandEndpointAutoConfigurationTest {
     @Test
     fun `required argument resolver is registered`() {
         WebApplicationContextRunner()
+            .withPropertyValues("slack.application.signing-secret=test")
             .withBean(InMemoryTeamStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
-                    BaseAutoConfiguration::class.java,
+                    BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java,
                     CommandEndpointAutoConfiguration::class.java
                 )
             )

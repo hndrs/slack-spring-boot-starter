@@ -121,6 +121,38 @@ internal class FileTeamStoreTests {
     @Nested
     @DisplayName("Operation Tests")
     inner class OperationTests {
+        @Test
+        fun concurrentInstallationsFromMultipleInstances() {
+            try {
+                java.util.stream.IntStream.range(0, 20).parallel().forEach {
+                    FileTeamStore().put(Team("team-$it", null, "token-$it"))
+                }
+                val store = FileTeamStore()
+                repeat(20) { Assertions.assertEquals("token-$it", store.findById("team-$it").accessToken) }
+            } finally {
+                deleteFile()
+            }
+        }
+
+        @Test
+        fun reinstallAndRemoveLegacyDuplicates() {
+            try {
+                createFile()
+                val old = FileTeamStore.LocalTeam("T", "team", "old")
+                jacksonObjectMapper().writeValue(dataFile(), listOf(old, old.copy(accessToken = "new")))
+                val store = FileTeamStore()
+                Assertions.assertEquals("new", store.findById("T").accessToken)
+                store.put(Team("other", null, "other"))
+                store.put(Team("T", "renamed", "latest"))
+                Assertions.assertEquals("latest", FileTeamStore().findById("T").accessToken)
+                store.removeById("T")
+                assertThrows<TeamNotFoundException> { FileTeamStore().findById("T") }
+                Assertions.assertEquals("other", store.findById("other").accessToken)
+            } finally {
+                deleteFile()
+            }
+        }
+
 
         @Test
         @DisplayName("Exception On Non Existent Team")

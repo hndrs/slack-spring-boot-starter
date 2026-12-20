@@ -1,13 +1,13 @@
 package io.hndrs.slack.broker.autoconfiguration
 
 import com.slack.api.Slack
-import io.hndrs.slack.broker.autoconfiguration.credentials.CredentialsProvider
+import io.hndrs.slack.broker.autoconfiguration.credentials.SlackSigningSecret
 import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.DefaultUnknownCommandHandler
 import io.hndrs.slack.broker.command.SlashCommandArgumentResolver
 import io.hndrs.slack.broker.command.UnknownCommandHandler
-import io.hndrs.slack.broker.store.team.TeamStore
+import io.hndrs.slack.broker.credentials.SlackTokenProvider
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -20,7 +20,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 @EnableConfigurationProperties(CommandEndpointConfigurationProperties::class)
 open class CommandEndpointAutoConfiguration(
     private val properties: CommandEndpointConfigurationProperties,
-    private val credentialsProvider: CredentialsProvider,
+    private val signingSecret: SlackSigningSecret,
 ) : WebMvcConfigurer {
 
     /**
@@ -29,12 +29,12 @@ open class CommandEndpointAutoConfiguration(
     @Bean
     open fun commandEndpoint(
         registry: SlackHandlerRegistry,
-        teamStore: TeamStore,
+        tokens: SlackTokenProvider,
         slackEventReceivers: List<CommandHandler>,
         unknownCommandHandler: UnknownCommandHandler?,
     ): CommandEndpoint {
         registry.commands.addAll(slackEventReceivers)
-        return CommandEndpoint(registry.commands, teamStore, unknownCommandHandler)
+        return CommandEndpoint(registry.commands, tokens, unknownCommandHandler)
     }
 
     /**
@@ -53,6 +53,6 @@ open class CommandEndpointAutoConfiguration(
     }
 
     override fun addArgumentResolvers(resolvers: MutableList<HandlerMethodArgumentResolver>) {
-        resolvers.add(SlashCommandArgumentResolver(credentialsProvider.applicationCredentials().signingSecret))
+        resolvers.add(SlashCommandArgumentResolver(signingSecret.value))
     }
 }

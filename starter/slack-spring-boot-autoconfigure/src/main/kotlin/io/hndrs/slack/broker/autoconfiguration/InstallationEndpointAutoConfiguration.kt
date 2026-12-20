@@ -1,7 +1,7 @@
 package io.hndrs.slack.broker.autoconfiguration
 
 import com.slack.api.Slack
-import io.hndrs.slack.broker.autoconfiguration.credentials.CredentialsProvider
+import io.hndrs.slack.broker.credentials.OAuthCredentialsProvider
 import io.hndrs.slack.broker.installation.InstallationEndpoint
 import io.hndrs.slack.broker.installation.InstallationHandler
 import io.hndrs.slack.broker.store.team.TeamStore
@@ -26,17 +26,17 @@ open class InstallationEndpointAutoConfiguration {
         installationHandlers: List<InstallationHandler>,
         teamStore: TeamStore,
         slackClient: Slack,
-        credentialsProvider: CredentialsProvider,
+        credentialsProvider: OAuthCredentialsProvider,
         properties: InstallationEndpointConfigurationProperties,
     ): InstallationEndpoint {
-        val applicationCredentials = credentialsProvider.applicationCredentials()
+        val credentials = credentialsProvider.credentials()
 
         return InstallationEndpoint(
             installationHandlers,
             teamStore,
             InstallationEndpoint.Config(
-                applicationCredentials.clientId,
-                applicationCredentials.clientSecret,
+                credentials.clientId,
+                credentials.clientSecret,
                 properties.successRedirectUrl!!,
                 properties.errorRedirectUrl!!
             ),

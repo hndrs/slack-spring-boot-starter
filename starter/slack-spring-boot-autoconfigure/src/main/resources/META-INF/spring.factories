@@ -1,2 +1,5 @@
 org.springframework.boot.diagnostics.FailureAnalyzer=\
 io.hndrs.slack.broker.autoconfiguration.credentials.CredentialsFailureAnalyzer
+
+org.springframework.boot.EnvironmentPostProcessor=\
+io.hndrs.slack.broker.autoconfiguration.credentials.SlackEnvironmentPostProcessor
