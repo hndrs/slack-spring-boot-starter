@@ -7,7 +7,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-- Replace the combined credentials chain with independent `SigningSecretProvider`, `OAuthCredentialsProvider` and `SlackTokenProvider` beans. Import local credentials files explicitly through Spring.
+- Replace the combined credentials chain with independent `SigningSecretProvider`, `OAuthCredentialsProvider` and `SlackTokenProvider` beans.
+- Load `~/.slack/credentials` as a fallback using `slack.application.*` keys. Environment variables override application files.
+- Configure a single workspace with `SLACK_TEAM_ID` and `SLACK_BOT_TOKEN` or use `TeamStore` for multiple installations.
 - Allow signing-secret-only MVC apps and discover annotated handlers under lazy initialization.
 - Replace existing workspace installations on reinstall and read the newest token from legacy files.
 - Record events after synchronous success. Failures return HTTP 503 for retry by default. See the [event delivery notes](README.md#handler-contracts).

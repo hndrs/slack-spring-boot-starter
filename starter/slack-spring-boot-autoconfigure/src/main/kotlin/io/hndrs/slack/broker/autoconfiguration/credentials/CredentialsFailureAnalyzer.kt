@@ -12,12 +12,6 @@ class CredentialsFailureAnalyzer : AbstractFailureAnalyzer<BeanInstantiationExce
 
     override fun analyze(rootFailure: Throwable, cause: BeanInstantiationException): FailureAnalysis? {
         val error = cause.cause as? SlackCredentialException ?: return null
-        return FailureAnalysis(DESCRIPTION, ACTION, error)
-    }
-
-    companion object {
-        private const val DESCRIPTION = "Could not resolve slack app credentials"
-
-        private const val ACTION = "Set slack.application.signing-secret for Slack requests. OAuth also requires client-id and client-secret."
+        return FailureAnalysis(error.message, "Check the Slack application properties or the corresponding provider bean.", error)
     }
 }

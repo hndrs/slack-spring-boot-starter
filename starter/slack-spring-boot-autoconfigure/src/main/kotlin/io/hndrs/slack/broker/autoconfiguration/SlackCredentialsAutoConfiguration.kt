@@ -4,21 +4,33 @@ import io.hndrs.slack.broker.autoconfiguration.credentials.SlackSigningSecret
 import io.hndrs.slack.broker.credentials.OAuthCredentials
 import io.hndrs.slack.broker.credentials.OAuthCredentialsProvider
 import io.hndrs.slack.broker.credentials.SigningSecretProvider
+import io.hndrs.slack.broker.credentials.SlackCredentialException
 import io.hndrs.slack.broker.credentials.SlackTokenProvider
 import io.hndrs.slack.broker.credentials.TeamStoreTokenProvider
 import io.hndrs.slack.broker.store.team.TeamStore
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
+import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Lazy
-import org.springframework.core.env.Environment
+
+@ConfigurationProperties("slack.application")
+class SlackApplicationProperties {
+    var signingSecret: String? = null
+    var clientId: String? = null
+    var clientSecret: String? = null
+    var teamId: String? = null
+    var botToken: String? = null
+}
 
 @AutoConfiguration
+@EnableConfigurationProperties(SlackApplicationProperties::class)
 class SlackCredentialsAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
-    fun signingSecretProvider(environment: Environment) = SigningSecretProvider {
-        environment.slackProperty("signing-secret", "SLACK_APP_SIGNING_SECRET")
+    fun signingSecretProvider(properties: SlackApplicationProperties) = SigningSecretProvider {
+        properties.signingSecret.orEmpty().trim()
     }
 
     @Bean
@@ -26,17 +38,25 @@ class SlackCredentialsAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    fun oauthCredentialsProvider(environment: Environment) = OAuthCredentialsProvider {
+    fun oauthCredentialsProvider(properties: SlackApplicationProperties) = OAuthCredentialsProvider {
         OAuthCredentials(
-            environment.slackProperty("client-id", "SLACK_APP_CLIENT_ID"),
-            environment.slackProperty("client-secret", "SLACK_APP_CLIENT_SECRET"),
+            properties.clientId.orEmpty().trim(),
+            properties.clientSecret.orEmpty().trim(),
         )
     }
 
     @Bean
     @ConditionalOnMissingBean
-    fun slackTokenProvider(@Lazy teams: TeamStore): SlackTokenProvider = TeamStoreTokenProvider(teams)
-
-    private fun Environment.slackProperty(name: String, variable: String): String =
-        (getProperty("slack.application.$name") ?: getProperty(variable)).orEmpty().trim()
+    fun slackTokenProvider(properties: SlackApplicationProperties, @Lazy teams: TeamStore): SlackTokenProvider {
+        val teamId = properties.teamId?.trim()
+        val token = properties.botToken?.trim()
+        if (teamId == null && token == null) return TeamStoreTokenProvider(teams)
+        if (teamId.isNullOrEmpty() || token.isNullOrEmpty()) {
+            throw SlackCredentialException("Set both slack.application.team-id and slack.application.bot-token")
+        }
+        return SlackTokenProvider { requestedTeam ->
+            if (requestedTeam != teamId) throw SlackCredentialException("Unexpected Slack workspace")
+            token
+        }
+    }
 }

@@ -92,9 +92,9 @@ class SigningSecretTests {
     }
 
     @Test
-    fun documentedEnvironmentNamesSupplyIndependentDefaults() {
+    fun applicationPropertiesSupplyIndependentDefaults() {
         context.withPropertyValues(
-            "SLACK_APP_CLIENT_ID=id", "SLACK_APP_CLIENT_SECRET=from-env", "SLACK_APP_SIGNING_SECRET=signed"
+            "slack.application.client-id=id", "slack.application.client-secret=from-env", "slack.application.signing-secret=signed"
         ).run {
             assertEquals("signed", it.getBean(SigningSecretProvider::class.java).signingSecret())
             val credentials = it.getBean(OAuthCredentialsProvider::class.java).credentials()
@@ -121,5 +121,22 @@ class SigningSecretTests {
             store.put(team.copy(accessToken = "rotated"))
             assertEquals("rotated", tokens.resolve("T"))
         }
+    }
+
+    @Test
+    fun staticTokenRequiresBothProperties() {
+        for (setting in listOf("team-id=T", "bot-token=token", "team-id=", "bot-token=")) {
+            context.withPropertyValues("slack.application.signing-secret=signed", "slack.application.$setting").run {
+                assertCredentialFailure(it.startupFailure)
+            }
+        }
+    }
+
+    @Test
+    fun customTokenProviderOverridesStaticConfiguration() {
+        val provider = SlackTokenProvider { "custom" }
+        context.withBean(SlackTokenProvider::class.java, Supplier { provider })
+            .withPropertyValues("slack.application.signing-secret=signed", "slack.application.team-id=T")
+            .run { assertEquals(provider, it.getBean(SlackTokenProvider::class.java)) }
     }
 }
