@@ -81,3 +81,13 @@ subprojects {
         reports.xml.required.set(true)
     }
 }
+
+// The embedded-server tests in the sample also exercise the library classes.
+val sample = project(":slack-spring-boot-starter-sample")
+val integrationTest = sample.tasks.named<Test>("test")
+subprojects.filter { it != sample }.forEach { library ->
+    library.tasks.named<JacocoReport>("jacocoTestReport") {
+        dependsOn(integrationTest)
+        executionData(integrationTest.get())
+    }
+}
