@@ -1,9 +1,11 @@
 package io.hndrs.slack.broker.command
 
+import io.hndrs.slack.broker.SlackContext
+import io.hndrs.slack.broker.SlackInterceptor
 import io.hndrs.slack.broker.credentials.SlackTokenProvider
 import io.hndrs.slack.broker.credentials.workspace
 import io.hndrs.slack.broker.dispatch
-import io.hndrs.slack.broker.receiver.SL4JLoggingHandler
+import io.hndrs.slack.broker.intercept
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -21,6 +23,7 @@ class CommandEndpoint(
     private val slackCommandReceivers: List<CommandHandler>,
     private val tokens: SlackTokenProvider,
     private val unknownCommandHandler: UnknownCommandHandler? = null,
+    private val interceptors: List<SlackInterceptor> = emptyList(),
 ) {
 
     /**
@@ -34,15 +37,13 @@ class CommandEndpoint(
     )
     fun receiveCommand(@Command slashCommand: SlashCommand, @RequestHeader headers: HttpHeaders) {
         val team = this.tokens.workspace(slashCommand.teamId)
-        slackCommandReceivers.dispatch(
-            supports = { it.supportsCommand(slashCommand) },
-            order = CommandHandler::order,
-            propagate = CommandHandler::shouldThrowException,
-            beforeDispatch = { matches ->
-                if (matches.all { it is SL4JLoggingHandler }) {
-                    unknownCommandHandler?.onUnknownCommand(slashCommand, headers, team)
-                }
-            },
-        ) { it.onSlashCommand(slashCommand, headers, team) }
+        interceptors.intercept(SlackContext(team.teamId, slashCommand, headers)) {
+            slackCommandReceivers.dispatch(
+                supports = { it.supportsCommand(slashCommand) },
+                order = CommandHandler::order,
+                propagate = CommandHandler::shouldThrowException,
+                onNoMatch = { unknownCommandHandler?.onUnknownCommand(slashCommand, headers, team) },
+            ) { it.onSlashCommand(slashCommand, headers, team) }
+        }
     }
 }

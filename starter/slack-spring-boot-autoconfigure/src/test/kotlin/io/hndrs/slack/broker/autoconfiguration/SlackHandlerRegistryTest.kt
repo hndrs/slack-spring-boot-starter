@@ -2,6 +2,8 @@ package io.hndrs.slack.broker.autoconfiguration
 
 import com.slack.api.Slack
 import com.slack.api.methods.MethodsClient
+import io.hndrs.slack.broker.SlackContext
+import io.hndrs.slack.broker.SlackInterceptor
 import io.hndrs.slack.broker.annotation.SlackCommand
 import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.command.CommandHandler
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.aop.framework.ProxyFactory
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner
+import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpHeaders
 
@@ -70,6 +73,29 @@ class SlackHandlerRegistryTest {
             calls.add("${command.text} ${team.teamId} ${headers.getFirst("test")}")
             client = methods
         }
+    }
+
+    @Test
+    fun springOrdersInterceptorsAndAVetoSkipsTheUnknownCommandResponse() {
+        val calls = mutableListOf<Int>()
+        class Gate(private val priority: Int) : SlackInterceptor, Ordered {
+            override fun getOrder() = priority
+            override fun preHandle(context: SlackContext): Boolean {
+                calls.add(priority)
+                return priority == 1
+            }
+        }
+        val fallback = mockk<UnknownCommandHandler>(relaxed = true)
+        context.withBean("second", Gate::class.java, Supplier { Gate(2) })
+            .withBean("first", Gate::class.java, Supplier { Gate(1) })
+            .withBean(UnknownCommandHandler::class.java, Supplier { fallback })
+            .withBean(SlackTokenProvider::class.java, Supplier { SlackTokenProvider { "token" } })
+            .run {
+                val command = SlashCommand("", "T", "", "", "", "", "", "/missing", "hi", "", "", null, null, "")
+                it.getBean(CommandEndpoint::class.java).receiveCommand(command, HttpHeaders.EMPTY)
+                assertEquals(listOf(1, 2), calls)
+                verify(exactly = 0) { fallback.onUnknownCommand(any(), any(), any()) }
+            }
     }
 
     @Test

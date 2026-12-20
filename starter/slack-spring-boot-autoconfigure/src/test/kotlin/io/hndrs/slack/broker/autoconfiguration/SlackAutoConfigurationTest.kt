@@ -6,7 +6,7 @@ import io.hndrs.slack.broker.credentials.SigningSecretProvider
 import io.hndrs.slack.broker.event.http.EventEndpoint
 import io.hndrs.slack.broker.installation.InstallationEndpoint
 import io.hndrs.slack.broker.interactive.InteractiveComponentBroker
-import io.hndrs.slack.broker.receiver.SL4JLoggingHandler
+import io.hndrs.slack.broker.receiver.SlackLoggingInterceptor
 import io.hndrs.slack.broker.store.event.EventStore
 import io.hndrs.slack.broker.store.team.TeamStore
 import java.time.Duration
@@ -57,7 +57,7 @@ class SlackAutoConfigurationTest {
             .run {
                 assertNull(it.startupFailure)
                 for (type in listOf(CommandEndpoint::class.java, EventEndpoint::class.java,
-                    InteractiveComponentBroker::class.java, InstallationEndpoint::class.java, SL4JLoggingHandler::class.java)) {
+                    InteractiveComponentBroker::class.java, InstallationEndpoint::class.java, SlackLoggingInterceptor::class.java)) {
                     assertTrue(it.getBeanNamesForType(type).isEmpty(), type.name)
                 }
                 assertEquals(2, it.getBean(SlackHandlerRegistry::class.java).commands.size)

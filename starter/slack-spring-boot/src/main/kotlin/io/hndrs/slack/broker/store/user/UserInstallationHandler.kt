@@ -1,32 +1,34 @@
 package io.hndrs.slack.broker.store.user
 
 import com.slack.api.Slack
+import com.slack.api.methods.request.users.UsersListRequest
 import io.hndrs.slack.broker.installation.InstallationHandler
 import io.hndrs.slack.broker.store.team.Team
-import io.hndrs.slack.broker.util.on
-import org.slf4j.LoggerFactory
-import org.springframework.beans.factory.annotation.Autowired
 
-/**
- * Receiver that stores all users after a team installs the app
- */
-class UserInstallationHandler @Autowired constructor(
+/** Fetch the full directory before writing so a failed page cannot publish a partial refresh. */
+class UserInstallationHandler(
     private val slack: Slack,
     private val userStore: UserStore,
 ) : InstallationHandler {
 
     @Suppress("SpreadOperator")
     override fun onInstallation(team: Team) {
-        slack.methods(team.accessToken).usersList {
-            it.limit(BATCH_SIZE).includeLocale(true)
-        }.on(
-            { this.userStore.put(*it.members.map { userOfMember(it) }.toTypedArray()) },
-            { LOG.error("Failed to load Slack users") }
-        )
+        val client = slack.methods(team.accessToken)
+        val users = mutableListOf<User>()
+        val seen = mutableSetOf<String>()
+        var cursor: String? = null
+        do {
+            val request = UsersListRequest.builder().limit(BATCH_SIZE).includeLocale(true).cursor(cursor).build()
+            val page = client.usersList(request)
+            check(page.isOk) { "Slack rejected users.list" }
+            users.addAll(page.members.map { userOfMember(it, team.teamId) })
+            cursor = page.responseMetadata?.nextCursor?.trim()?.takeIf { it.isNotEmpty() }
+            check(cursor == null || seen.add(cursor)) { "Slack repeated a users.list cursor" }
+        } while (cursor != null)
+        userStore.put(*users.toTypedArray())
     }
 
-    companion object {
-        private val LOG = LoggerFactory.getLogger(UserInstallationHandler::class.java)
-        private const val BATCH_SIZE = 100
+    private companion object {
+        const val BATCH_SIZE = 100
     }
 }

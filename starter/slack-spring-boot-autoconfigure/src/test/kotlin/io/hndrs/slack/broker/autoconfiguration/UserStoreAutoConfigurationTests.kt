@@ -60,10 +60,31 @@ class UserStoreAutoConfigurationTests {
             .withUserConfiguration(TestConfiguration::class.java)
             .withPropertyValues("slack.store.user.type:file")
             .run {
-                Assertions.assertDoesNotThrow { it.getBean(UserInstallationHandler::class.java) }
+                Assertions.assertTrue(it.getBeansOfType(UserInstallationHandler::class.java).isEmpty())
                 Assertions.assertDoesNotThrow { it.getBean(UserStore::class.java) }
                 Assertions.assertTrue(it.getBean(UserStore::class.java) is TestUserStore)
             }
+    }
+
+    @Test
+    fun synchronizationIsOptInAndRespectsStoreSelection() {
+        val runner = TestApplicationContext.base()
+            .withConfiguration(AutoConfigurations.of(UserStoreAutoConfiguration::class.java, SlackConfiguration::class.java))
+        runner.withPropertyValues("slack.store.user.type=memory").run {
+            Assertions.assertTrue(it.getBeansOfType(UserInstallationHandler::class.java).isEmpty())
+        }
+        val enabled = runner.withPropertyValues("slack.users.synchronization.enabled=true")
+        enabled.run {
+            Assertions.assertInstanceOf(InMemoryUserStore::class.java, it.getBean(UserStore::class.java))
+            Assertions.assertEquals(1, it.getBeansOfType(UserInstallationHandler::class.java).size)
+        }
+        enabled.withUserConfiguration(TestConfiguration::class.java).run {
+            Assertions.assertInstanceOf(TestUserStore::class.java, it.getBean(UserStore::class.java))
+            Assertions.assertEquals(1, it.getBeansOfType(UserInstallationHandler::class.java).size)
+        }
+        enabled.withPropertyValues("slack.store.user.type=file").run {
+            Assertions.assertInstanceOf(FileUserStore::class.java, it.getBean(UserStore::class.java))
+        }
     }
 
     @DisplayName("UserManager Registration")

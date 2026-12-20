@@ -1,6 +1,8 @@
 package io.hndrs.slack.broker.interactive
 
 import com.slack.api.util.json.GsonFactory
+import io.hndrs.slack.broker.SlackContext
+import io.hndrs.slack.broker.SlackInterceptor
 import io.hndrs.slack.broker.extensions.sample
 import io.hndrs.slack.broker.interactive.views.ViewClosedPayload
 import io.hndrs.slack.broker.interactive.views.ViewClosedReceiver
@@ -18,10 +20,16 @@ class InteractiveComponentBrokerTest {
     private val testBlockAction = TestBlockAction()
     private val testViewClosed = TestViewClosed()
 
+    private val received = mutableListOf<Any>()
+    private val interceptor = object : SlackInterceptor {
+        override fun preHandle(context: SlackContext): Boolean = received.add(context.payload)
+    }
+
     private val underTest: InteractiveComponentBroker = InteractiveComponentBroker(
         blockActionReceivers = setOf(testBlockAction),
         viewClosedReceivers = setOf(testViewClosed),
         tokens = { team.accessToken },
+        interceptors = listOf(interceptor),
         gson = spyk(GsonFactory.createSnakeCase()) {
             every { fromJson(any<String>(), BlockActionPayload::class.java) } returns mockk()
             every { fromJson(any<String>(), ViewClosedPayload::class.java) } returns mockk()
@@ -42,6 +50,7 @@ class InteractiveComponentBrokerTest {
             HttpHeaders()
         )
 
+        (received.single() is BlockActionPayload) shouldBe true
         testBlockAction.executed shouldBe true
     }
 
@@ -59,6 +68,7 @@ class InteractiveComponentBrokerTest {
             HttpHeaders()
         )
 
+        (received.single() is ViewClosedPayload) shouldBe true
         testViewClosed.executed shouldBe true
     }
 

@@ -1,5 +1,7 @@
 package io.hndrs.slack.broker.event.http
 
+import io.hndrs.slack.broker.SlackContext
+import io.hndrs.slack.broker.SlackInterceptor
 import io.hndrs.slack.broker.credentials.SlackTokenProvider
 import io.hndrs.slack.broker.credentials.workspace
 import io.hndrs.slack.broker.dispatch
@@ -7,6 +9,7 @@ import io.hndrs.slack.broker.event.EventHandler
 import io.hndrs.slack.broker.event.EventRequest
 import io.hndrs.slack.broker.event.SlackChallenge
 import io.hndrs.slack.broker.event.SlackEvent
+import io.hndrs.slack.broker.intercept
 import io.hndrs.slack.broker.store.event.EventStore
 import io.hndrs.slack.broker.store.team.Team
 import org.slf4j.LoggerFactory
@@ -33,6 +36,7 @@ class EventEndpoint(
     private val handlers: List<EventHandler>,
     private val tokens: SlackTokenProvider,
     private val eventStore: EventStore,
+    private val interceptors: List<SlackInterceptor> = emptyList(),
 ) {
 
     /**
@@ -69,11 +73,13 @@ class EventEndpoint(
     }
 
     private fun invoke(event: SlackEvent, headers: HttpHeaders, team: Team) {
-        handlers.dispatch(
-            supports = { it.supportsEvent(event) },
-            order = EventHandler::order,
-            propagate = EventHandler::shouldThrowException,
-        ) { it.onReceiveEvent(event, headers, team) }
+        interceptors.intercept(SlackContext(team.teamId, event, headers)) {
+            handlers.dispatch(
+                supports = { it.supportsEvent(event) },
+                order = EventHandler::order,
+                propagate = EventHandler::shouldThrowException,
+            ) { it.onReceiveEvent(event, headers, team) }
+        }
     }
 }
 

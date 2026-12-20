@@ -38,11 +38,12 @@ interface UserStore {
 /**
  * creates a [User] object from a Slack SDK user
  */
-fun userOfMember(member: com.slack.api.model.User): User {
+fun userOfMember(member: com.slack.api.model.User, teamId: String = member.teamId): User {
+    val profile = member.profile ?: com.slack.api.model.User.Profile()
     return User(
         member.id,
-        member.teamId,
-        member.name,
+        teamId,
+        member.name.orEmpty(),
         member.isDeleted,
         member.color,
         member.realName,
@@ -50,14 +51,14 @@ fun userOfMember(member: com.slack.api.model.User): User {
         member.tzLabel,
         member.tzOffset,
         User.UserProfile(
-            member.profile.title, member.profile.phone, member.profile.skype,
-            member.profile.realName, member.profile.realNameNormalized, member.profile.displayName,
-            member.profile.displayNameNormalized, member.profile.statusText,
-            member.profile.statusEmoji, member.profile.statusExpiration.toInt(), member.profile.avatarHash,
-            member.profile.isAlwaysActive, member.profile.imageOriginal, member.profile.email,
-            member.profile.image24, member.profile.image32,
-            member.profile.image48, member.profile.image72, member.profile.image192, member.profile.image512,
-            member.profile.image1024, member.profile.statusTextCanonical, member.profile.team
+            profile.title, profile.phone, profile.skype,
+            profile.realName, profile.realNameNormalized, profile.displayName.orEmpty(),
+            profile.displayNameNormalized.orEmpty(), profile.statusText.orEmpty(),
+            profile.statusEmoji.orEmpty(), profile.statusExpiration?.toInt() ?: 0, profile.avatarHash,
+            profile.isAlwaysActive, profile.imageOriginal, profile.email,
+            profile.image24, profile.image32,
+            profile.image48, profile.image72, profile.image192, profile.image512,
+            profile.image1024, profile.statusTextCanonical.orEmpty(), profile.team ?: teamId
         ),
         member.isAdmin,
         member.isOwner,
@@ -65,7 +66,7 @@ fun userOfMember(member: com.slack.api.model.User): User {
         member.isRestricted,
         member.isUltraRestricted,
         member.isBot,
-        Instant.ofEpochSecond(member.updated),
+        member.updated?.let(Instant::ofEpochSecond),
         member.isAppUser,
         member.isHas2fa,
         member.locale
