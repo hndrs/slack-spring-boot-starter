@@ -12,7 +12,9 @@ interface SlackInterceptor {
     fun preHandle(context: SlackContext): Boolean = true
 
     /** Receives the synchronous failure, if any. Completion failures do not change the acknowledgement. */
-    fun afterCompletion(context: SlackContext, exception: Throwable?) {}
+    fun afterCompletion(context: SlackContext, exception: Throwable?) {
+        // Interceptors that only filter requests have no cleanup to perform.
+    }
 }
 
 @Suppress("TooGenericExceptionCaught") // Preserve the dispatch failure and always unwind previously accepted interceptors.
