@@ -3,6 +3,7 @@ package io.hndrs.slack.broker.installation
 import com.slack.api.Slack
 import io.hndrs.slack.broker.store.team.Team
 import io.hndrs.slack.broker.store.team.TeamStore
+import jakarta.servlet.http.HttpSession
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
@@ -24,7 +25,7 @@ import org.springframework.web.servlet.view.RedirectView
  */
 @SuppressWarnings("detekt:TooGenericExceptionCaught")
 @RestController
-class InstallationEndpoint constructor(
+class InstallationEndpoint(
     private val installationHandlers: List<InstallationHandler>,
     private val teamStore: TeamStore,
     private val config: Config,
@@ -37,7 +38,8 @@ class InstallationEndpoint constructor(
      */
     @Suppress("UnusedPrivateMember")
     @GetMapping(value = ["/installation"])
-    fun onInstall(@RequestParam("code") code: String, @RequestParam("state") state: String): RedirectView {
+    fun onInstall(@RequestParam("code") code: String, @RequestParam("state") state: String, session: HttpSession): RedirectView {
+        if (!InstallationState.consume(session, state)) return RedirectView(config.errorRedirectUrl)
         return try {
             val team = obtainOauthAccess(code)
             this.teamStore.put(team)
@@ -47,12 +49,12 @@ class InstallationEndpoint constructor(
                     try {
                         receiver.onInstallation(team)
                     } catch (e: Exception) {
-                        LOG.error("Execution of {} failed", receiver::class.simpleName, e)
+                        LOG.error("Installation handler failed with {}", e.javaClass.name)
                     }
                 }
             RedirectView(this.config.successRedirectUrl)
         } catch (exception: Exception) {
-            LOG.error("There was an error during the installation", exception)
+            LOG.error("Slack installation failed with {}", exception.javaClass.name)
             RedirectView(this.config.errorRedirectUrl)
         }
     }
@@ -71,7 +73,7 @@ class InstallationEndpoint constructor(
                     accessToken = it.accessToken
                 )
             } else {
-                throw ResponseStatusException(HttpStatus.UNAUTHORIZED, it.toString())
+                throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "Slack rejected OAuth authorization")
             }
         }
     }

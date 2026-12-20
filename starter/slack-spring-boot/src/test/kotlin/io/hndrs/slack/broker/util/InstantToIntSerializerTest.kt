@@ -1,6 +1,6 @@
 package io.hndrs.slack.broker.util
 
-import com.fasterxml.jackson.core.JsonGenerator
+import tools.jackson.core.JsonGenerator
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk

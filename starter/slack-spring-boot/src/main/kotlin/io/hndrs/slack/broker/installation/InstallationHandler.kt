@@ -10,7 +10,6 @@ interface InstallationHandler {
     /**
      * retrieves the installation-request
      *
-     * @param methods already authorized methods client
      * @param team the team that requests the installation
      */
     fun onInstallation(team: Team)

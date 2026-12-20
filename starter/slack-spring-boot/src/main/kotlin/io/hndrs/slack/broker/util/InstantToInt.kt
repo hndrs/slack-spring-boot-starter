@@ -1,14 +1,14 @@
 package io.hndrs.slack.broker.util
 
 import com.fasterxml.jackson.annotation.JacksonAnnotationsInside
-import com.fasterxml.jackson.core.JsonGenerator
-import com.fasterxml.jackson.core.JsonParser
-import com.fasterxml.jackson.databind.DeserializationContext
-import com.fasterxml.jackson.databind.JsonDeserializer
-import com.fasterxml.jackson.databind.JsonSerializer
-import com.fasterxml.jackson.databind.SerializerProvider
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize
-import com.fasterxml.jackson.databind.annotation.JsonSerialize
+import tools.jackson.core.JsonGenerator
+import tools.jackson.core.JsonParser
+import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.ValueDeserializer
+import tools.jackson.databind.ValueSerializer
+import tools.jackson.databind.SerializationContext
+import tools.jackson.databind.annotation.JsonDeserialize
+import tools.jackson.databind.annotation.JsonSerialize
 import java.time.Instant
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -18,13 +18,14 @@ import java.time.Instant
 @JsonDeserialize(using = UnixTimestampIntToInstantDeserializer::class)
 annotation class InstantToInt
 
-class InstantToUnixTimestampIntSerializer : JsonSerializer<Instant>() {
+class InstantToUnixTimestampIntSerializer : ValueSerializer<Instant>() {
 
-    override fun serialize(value: Instant, gen: JsonGenerator, serializers: SerializerProvider?) =
+    override fun serialize(value: Instant, gen: JsonGenerator, serializers: SerializationContext?) {
         gen.writeNumber(value.epochSecond)
+    }
 }
 
-class UnixTimestampIntToInstantDeserializer : JsonDeserializer<Instant>() {
+class UnixTimestampIntToInstantDeserializer : ValueDeserializer<Instant>() {
 
     override fun deserialize(p: JsonParser, ctxt: DeserializationContext?): Instant =
         Instant.ofEpochSecond(p.longValue)

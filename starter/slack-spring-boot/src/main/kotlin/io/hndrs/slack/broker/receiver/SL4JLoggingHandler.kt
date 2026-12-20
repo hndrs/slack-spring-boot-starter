@@ -23,11 +23,11 @@ class SL4JLoggingHandler : EventHandler, CommandHandler, InstallationHandler {
     }
 
     override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, team: Team) {
-        LOG.info("Received SlackCallBack    {}\nHeaders:  {}", slackEvent, headers)
+        LOG.info("Received Slack event {}", slackEvent.eventId)
     }
 
     override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team) {
-        LOG.info("Received SlackCommand:    {}\nHeaders:    {}", slashCommand, headers)
+        LOG.info("Received Slack command {}", slashCommand.command)
     }
 
     companion object {

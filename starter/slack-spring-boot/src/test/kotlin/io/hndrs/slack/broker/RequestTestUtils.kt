@@ -1,24 +1,23 @@
 package io.hndrs.slack.broker
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.mockk.every
 import io.mockk.mockk
+import java.net.URLEncoder
+import java.nio.charset.Charset
+import java.time.Instant
 import org.apache.commons.codec.digest.HmacAlgorithms
 import org.apache.commons.codec.digest.HmacUtils
 import org.springframework.core.MethodParameter
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.web.context.request.NativeWebRequest
-import java.net.URLEncoder
-import java.nio.charset.Charset
-import java.time.Instant
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 object RequestTestUtils {
 
     fun jsonBody(value: Any): String {
-        val mapper = Jackson2ObjectMapperBuilder.json().build<ObjectMapper>()
+        val mapper = jacksonObjectMapper()
         return mapper.writeValueAsString(value)
     }
 

@@ -9,12 +9,9 @@ import org.springframework.boot.diagnostics.FailureAnalysis
  */
 class CredentialsFailureAnalyzer : AbstractFailureAnalyzer<BeanInstantiationException>() {
 
-    override fun analyze(rootFailure: Throwable?, cause: BeanInstantiationException): FailureAnalysis? {
-        return if (cause.cause is ApplicationCredentialsException) {
-            return FailureAnalysis(DESCRIPTION, ACTION, cause.cause)
-        } else {
-            null
-        }
+    override fun analyze(rootFailure: Throwable, cause: BeanInstantiationException): FailureAnalysis? {
+        val error = cause.cause as? ApplicationCredentialsException ?: return null
+        return FailureAnalysis(DESCRIPTION, ACTION, error)
     }
 
     companion object {

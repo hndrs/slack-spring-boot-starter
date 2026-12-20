@@ -1,0 +1,126 @@
+package io.hndrs.slack.broker.autoconfiguration
+
+import com.slack.api.Slack
+import com.slack.api.methods.MethodsClient
+import io.hndrs.slack.broker.annotation.SlackAction
+import io.hndrs.slack.broker.annotation.SlackCommand
+import io.hndrs.slack.broker.annotation.SlackEvent as EventMapping
+import io.hndrs.slack.broker.annotation.SlackViewClosed
+import io.hndrs.slack.broker.annotation.SlackViewSubmission
+import io.hndrs.slack.broker.command.CommandHandler
+import io.hndrs.slack.broker.command.SlashCommand
+import io.hndrs.slack.broker.event.EventHandler
+import io.hndrs.slack.broker.event.SlackEvent
+import io.hndrs.slack.broker.interactive.BlockActionPayload
+import io.hndrs.slack.broker.interactive.BlockActionReceiver
+import io.hndrs.slack.broker.interactive.views.ViewClosedPayload
+import io.hndrs.slack.broker.interactive.views.ViewClosedReceiver
+import io.hndrs.slack.broker.interactive.views.ViewSubmissionPayload
+import io.hndrs.slack.broker.interactive.views.ViewSubmissionReceiver
+import io.hndrs.slack.broker.store.team.Team
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
+import org.springframework.aop.support.AopUtils
+import org.springframework.beans.factory.SmartInitializingSingleton
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory
+import org.springframework.core.MethodIntrospector
+import org.springframework.core.Ordered
+import org.springframework.core.annotation.Order
+import org.springframework.http.HttpHeaders
+import org.springframework.util.ReflectionUtils
+
+/** Adapt mapped methods once at startup. Always invoke through the Spring bean, including proxies. */
+class SlackHandlerRegistry(
+    private val beans: ConfigurableListableBeanFactory,
+    private val slack: Slack,
+) : SmartInitializingSingleton {
+    internal val commands = mutableListOf<CommandHandler>()
+    internal val events = mutableListOf<EventHandler>()
+    internal val actions = mutableSetOf<BlockActionReceiver>()
+    internal val submissions = mutableSetOf<ViewSubmissionReceiver>()
+    internal val closed = mutableSetOf<ViewClosedReceiver>()
+
+    override fun afterSingletonsInstantiated() {
+        for (name in beans.singletonNames) {
+            val bean = beans.getSingleton(name) ?: continue
+            val type = AopUtils.getTargetClass(bean)
+            val methods = MethodIntrospector.selectMethods(type, ReflectionUtils.MethodFilter {
+                it.annotations.any { annotation -> annotation.annotationClass in mappings }
+            })
+            for (method in methods) register(bean, method)
+        }
+    }
+
+    private fun validate(method: Method, payload: Class<*>) {
+        val allowed = setOf(payload, Team::class.java, MethodsClient::class.java, HttpHeaders::class.java)
+        require(Modifier.isPublic(method.modifiers) && !Modifier.isStatic(method.modifiers) &&
+            method.returnType == Void.TYPE && method.parameterTypes.all { it in allowed }) {
+            "Slack handler $method must be a public instance method returning Unit/void with arguments from $allowed"
+        }
+    }
+
+    private fun register(bean: Any, method: Method) {
+        val mapping = method.annotations.single { it.annotationClass in mappings }
+        val payload = mappings.getValue(mapping.annotationClass)
+        validate(method, payload)
+        val invocable = AopUtils.selectInvocableMethod(method, bean.javaClass)
+        ReflectionUtils.makeAccessible(invocable)
+        val priority = method.getAnnotation(Order::class.java)?.value ?: Ordered.HIGHEST_PRECEDENCE
+        fun invoke(value: Any, headers: HttpHeaders, team: Team) {
+            val args = method.parameterTypes.map {
+                when (it) {
+                    HttpHeaders::class.java -> headers
+                    Team::class.java -> team
+                    MethodsClient::class.java -> slack.methods(team.accessToken)
+                    else -> value
+                }
+            }
+            ReflectionUtils.invokeMethod(invocable, bean, *args.toTypedArray())
+        }
+        when (mapping) {
+            is SlackCommand -> {
+                require(mapping.value.startsWith("/") && mapping.value.length > 1) { "Invalid command on $method" }
+                commands += object : CommandHandler {
+                    override fun supportsCommand(slashCommand: SlashCommand) = slashCommand.command == mapping.value
+                    override fun order() = priority
+                    override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team) =
+                        invoke(slashCommand, headers, team)
+                }
+            }
+            is EventMapping -> events += object : EventHandler {
+                override fun supportsEvent(slackEvent: SlackEvent) = slackEvent.event["type"] == mapping.value
+                override fun order() = priority
+                override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, team: Team) =
+                    invoke(slackEvent, headers, team)
+            }
+            is SlackAction -> actions += object : BlockActionReceiver, Ordered {
+                override fun getOrder() = priority
+                override fun supports(payload: BlockActionPayload) = payload.actions.orEmpty().any { it.actionId == mapping.value }
+                override fun onBlockAction(payload: BlockActionPayload, headers: HttpHeaders, team: Team) =
+                    invoke(payload, headers, team)
+            }
+            is SlackViewSubmission -> submissions += object : ViewSubmissionReceiver, Ordered {
+                override fun getOrder() = priority
+                override fun supports(payload: ViewSubmissionPayload) = payload.view.callbackId == mapping.value
+                override fun onViewSubmission(payload: ViewSubmissionPayload, headers: HttpHeaders, team: Team) =
+                    invoke(payload, headers, team)
+            }
+            is SlackViewClosed -> closed += object : ViewClosedReceiver, Ordered {
+                override fun getOrder() = priority
+                override fun supports(payload: ViewClosedPayload) = payload.view.callbackId == mapping.value
+                override fun onViewClosed(payload: ViewClosedPayload, headers: HttpHeaders, team: Team) =
+                    invoke(payload, headers, team)
+            }
+        }
+    }
+
+    private companion object {
+        val mappings = mapOf(
+            SlackCommand::class to SlashCommand::class.java,
+            EventMapping::class to SlackEvent::class.java,
+            SlackAction::class to BlockActionPayload::class.java,
+            SlackViewSubmission::class to ViewSubmissionPayload::class.java,
+            SlackViewClosed::class to ViewClosedPayload::class.java,
+        )
+    }
+}

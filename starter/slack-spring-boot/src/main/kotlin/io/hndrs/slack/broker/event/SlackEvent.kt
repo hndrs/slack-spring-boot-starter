@@ -21,7 +21,7 @@ import io.hndrs.slack.broker.util.JacksonDataClass
     JsonSubTypes.Type(value = SlackEvent::class, name = "event_callback")
 )
 @JacksonDataClass
-open class EventRequest constructor(
+open class EventRequest(
     @JsonProperty("type") open val type: String,
     @JsonProperty("token") open val token: String,
 )
@@ -30,7 +30,7 @@ open class EventRequest constructor(
  * The challenge parameter which is only used to verify the events endpoint
  */
 @JacksonDataClass
-data class SlackChallenge constructor(
+data class SlackChallenge(
     override val type: String,
     override val token: String,
     @JsonProperty("challenge") val challenge: String,
@@ -52,7 +52,7 @@ data class SlackChallenge constructor(
  * @property event the event information
  */
 @JacksonDataClass
-data class SlackEvent constructor(
+data class SlackEvent(
     override val type: String,
     override val token: String,
     @JsonProperty("team_id") val teamId: String,

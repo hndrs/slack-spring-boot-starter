@@ -4,7 +4,7 @@ import io.hndrs.slack.broker.store.team.Team
 import org.springframework.http.HttpHeaders
 
 /**
- * Interface which is used to receive slash-commands
+ * Interface which is used to receive modal close callbacks
  */
 interface ViewClosedReceiver {
     /**
@@ -17,7 +17,7 @@ interface ViewClosedReceiver {
     /**
      * method that will only be invoked when [supports] returned true
      *
-     * @param payload the incoming [BlockActionPayload]
+     * @param payload the incoming [ViewClosedPayload]
      * @param team the extracted team with the access-token that is used for further actions
      */
     fun onViewClosed(payload: ViewClosedPayload, headers: HttpHeaders, team: Team)

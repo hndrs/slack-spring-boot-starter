@@ -1,38 +1,11 @@
 plugins {
-    id "org.springframework.boot" version "3.0.2"
-    id "org.jetbrains.kotlin.plugin.spring" version "1.6.21"
-}
-
-sourceCompatibility = JavaVersion.VERSION_17
-targetCompatibility = JavaVersion.VERSION_17
-
-repositories {
-    mavenCentral()
-}
-
-bootRun {
-    systemProperties = System.properties
+    id "org.springframework.boot"
+    id "org.jetbrains.kotlin.plugin.spring"
 }
 
 dependencies {
     implementation(project(":slack-spring-boot-starter"))
-    implementation("org.springframework.boot:spring-boot-starter")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
-    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-}
-
-compileKotlin {
-    kotlinOptions {
-        freeCompilerArgs = ["-Xjsr305=strict"]
-        jvmTarget = sourceCompatibility
-    }
-}
-
-compileTestKotlin {
-    kotlinOptions {
-        freeCompilerArgs = ["-Xjsr305=strict"]
-        jvmTarget = targetCompatibility
-    }
 }

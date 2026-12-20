@@ -11,13 +11,24 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.core.MethodParameter
-import org.springframework.web.bind.support.WebDataBinderFactory
-import org.springframework.web.method.support.ModelAndViewContainer
-import org.springframework.web.util.ContentCachingRequestWrapper
 import java.time.Duration
 import java.time.Instant
 
 internal class VerificationArgumentResolverTests {
+    @Test
+    fun interactivePayloadUsesOnlySignedFormBytes() {
+        val body = "payload=%7b%22text%22%3a%22a%2Ab+%2B%22%7d"
+        val request = io.hndrs.slack.broker.RequestTestUtils.mockNativeWebRequest(Instant.now(), "secret", body)
+        val servlet = request.nativeRequest as org.springframework.mock.web.MockHttpServletRequest
+        servlet.setParameter("payload", "unsigned")
+        val resolver = io.hndrs.slack.broker.interactive.InteractivePayloadResolver("secret")
+        Assertions.assertEquals("""{"text":"a*b +"}""", resolver.resolveArgument(mockk(), null, request, null))
+        servlet.setContent("payload=changed".toByteArray())
+        assertThrows(VerificationException::class.java) {
+            resolver.resolveArgument(mockk(), null, request, null)
+        }
+    }
+
 
     @DisplayName("SigningVerification")
     @Test
@@ -28,11 +39,11 @@ internal class VerificationArgumentResolverTests {
         val expectedSignature =
             "v0=${HmacUtils(HmacAlgorithms.HMAC_SHA_256, signingSecret).hmacHex("${"v0"}:$timestamp:")}"
 
-        val request = mockk<HttpServletRequest>(relaxed = true) {
-            every { getHeader("x-slack-request-timestamp") } returns timestamp
-            every { getHeader("x-slack-signature") } returns expectedSignature
+        val request = org.springframework.mock.web.MockHttpServletRequest().apply {
+            addHeader("x-slack-request-timestamp", timestamp)
+            addHeader("x-slack-signature", expectedSignature)
+            setContent(byteArrayOf())
         }
-
         assertDoesNotThrow {
             TestVerificationArgumentResolver(signingSecret).resolveArgument(
                 mockk(),
@@ -139,14 +150,7 @@ internal class VerificationArgumentResolverTests {
 
 class TestVerificationArgumentResolver(signingSecret: String) : VerificationMethodArgumentResolver(signingSecret) {
 
-    override fun internalResolveArgument(
-        parameter: MethodParameter,
-        mavContainer: ModelAndViewContainer?,
-        request: ContentCachingRequestWrapper,
-        binderFactory: WebDataBinderFactory?,
-    ): Any? {
-        return null
-    }
+    override fun parse(body: String) = null
 
     override fun supportsParameter(parameter: MethodParameter): Boolean {
         return true

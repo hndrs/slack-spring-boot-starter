@@ -13,7 +13,7 @@ class CredentialsFileCredentialsProvider : CredentialsProvider {
         val credentialsFile = File(profileDirectory(), CREDENTIALS_PROFILE_FILE_NAME)
         if (credentialsFile.exists() && credentialsFile.isFile) {
             val credentialsProperties = Properties()
-            credentialsProperties.load(FileInputStream(credentialsFile))
+            FileInputStream(credentialsFile).use { credentialsProperties.load(it) }
 
             val clientId = credentialsProperties[SLACK_APP_CLIENT_ID_VAR] as? String
             val clientSecret = credentialsProperties[SLACK_APP_CLIENT_SECRET_VAR] as? String

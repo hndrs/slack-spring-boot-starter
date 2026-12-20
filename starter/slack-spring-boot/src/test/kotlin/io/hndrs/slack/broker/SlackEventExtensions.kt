@@ -1,10 +1,11 @@
 package io.hndrs.slack.broker
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.slack.api.model.event.Event
 import com.slack.api.util.json.GsonFactory
 import io.hndrs.slack.broker.event.SlackChallenge
 import io.hndrs.slack.broker.event.SlackEvent
+import tools.jackson.module.kotlin.jacksonObjectMapper
+import tools.jackson.module.kotlin.readValue
 
 fun SlackEvent.Companion.sample(): SlackEvent {
     return SlackEvent(
@@ -21,7 +22,7 @@ fun SlackEvent.Companion.sample(): SlackEvent {
 
 fun <T : Event> SlackEvent.Companion.sample(any: T): SlackEvent {
     val json = GsonFactory.createSnakeCase().toJson(any)
-    val mapValue: Map<String, Any> = jacksonObjectMapper().readValue(json, Map::class.java) as Map<String, Any>
+    val mapValue: Map<String, Any> = jacksonObjectMapper().readValue(json)
     return SlackEvent(
         "",
         "",

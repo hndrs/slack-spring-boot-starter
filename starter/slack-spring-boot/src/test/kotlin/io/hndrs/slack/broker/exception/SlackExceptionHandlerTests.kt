@@ -86,7 +86,7 @@ internal class SlackExceptionHandlerTests {
                 .setCustomArgumentResolvers(SlashCommandArgumentResolver("1"))
                 .build()
 
-            val parameterMap = LinkedMultiValueMap(SlashCommand.sample().toParameterMap())
+            val parameterMap = LinkedMultiValueMap(SlashCommand.sample().copy(teamId = "sampleTeamId").toParameterMap())
 
             val timestamp = Instant.now()
             val generatedHmacHex = RequestTestUtils.generateHmacHex("", timestamp, "1")
@@ -94,7 +94,7 @@ internal class SlackExceptionHandlerTests {
             mockMvc.perform(
                 post("/commands")
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .params(parameterMap)
+                    .content(RequestTestUtils.toFormUrlEncodedString(parameterMap))
                     .header("x-slack-signature", generatedHmacHex)
                     .header("x-slack-request-timestamp", "${timestamp.epochSecond}")
                     .accept(MediaType.APPLICATION_JSON)
@@ -113,11 +113,11 @@ internal class SlackExceptionHandlerTests {
                 .setCustomArgumentResolvers(SlashCommandArgumentResolver("1"))
                 .build()
 
-            val parameterMap = LinkedMultiValueMap(SlashCommand.sample().toParameterMap())
+            val parameterMap = LinkedMultiValueMap(SlashCommand.sample().copy(teamId = "sampleTeamId").toParameterMap())
 
             val timestamp = Instant.now()
             val generatedHmacHex = RequestTestUtils.generateHmacHex(
-                RequestTestUtils.toFormUrlString(parameterMap),
+                RequestTestUtils.toFormUrlEncodedString(parameterMap),
                 timestamp,
                 "1"
             )
@@ -125,7 +125,7 @@ internal class SlackExceptionHandlerTests {
             mockMvc.perform(
                 post("/commands")
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .params(parameterMap)
+                    .content(RequestTestUtils.toFormUrlEncodedString(parameterMap))
                     .header("x-slack-signature", generatedHmacHex)
                     .header("x-slack-request-timestamp", "${timestamp.epochSecond}")
                     .accept(MediaType.APPLICATION_JSON)
@@ -141,6 +141,7 @@ internal class SlackExceptionHandlerTests {
         }
 
         class ErrorCommand(private val exception: Exception) : CommandHandler {
+            override fun shouldThrowException(exception: Exception) = true
 
             override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team) {
                 throw exception

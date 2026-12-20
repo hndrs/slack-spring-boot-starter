@@ -1,24 +1,27 @@
 package io.hndrs.slack.broker.autoconfiguration.credentials
 
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Disabled
-import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.springframework.mock.env.MockEnvironment
 
 internal class CredentialsProviderTest {
-
-    @Disabled
     @Test
-    @DisplayName("EnvironmentVariableCredentialsProvider")
-    fun envVarProvider() {
-        assertFalse(true)
-        // TODO write JUnit5 Extension
+    fun environmentVariablesAreRead() {
+        assertEquals(
+            ApplicationCredentials("test-clientId", "test-clientSecret", "test-signingSecret"),
+            EnvironmentVariableCredentialsProvider().applicationCredentials()
+        )
     }
 
-    @Disabled
     @Test
-    @DisplayName("DefaultCredentialsProviderChain")
-    fun credentialsProviderChain() {
-        assertFalse(true)
+    fun springConfigurationTakesPrecedenceOverEnvironmentVariables() {
+        val environment = MockEnvironment()
+            .withProperty("slack.application.client-id", "id")
+            .withProperty("slack.application.client-secret", "secret")
+            .withProperty("slack.application.signing-secret", "signing")
+        assertEquals(
+            ApplicationCredentials("id", "secret", "signing"),
+            DefaultCredentialsProviderChain(environment).applicationCredentials()
+        )
     }
 }

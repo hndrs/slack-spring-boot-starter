@@ -1,5 +1,6 @@
 package io.hndrs.slack.broker.command
 
+import io.hndrs.slack.broker.dispatch
 import io.hndrs.slack.broker.receiver.SL4JLoggingHandler
 import io.hndrs.slack.broker.store.team.TeamStore
 import org.springframework.http.HttpHeaders
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController
  */
 @SuppressWarnings("detekt:TooGenericExceptionCaught")
 @RestController
-class CommandEndpoint constructor(
+class CommandEndpoint(
     private val slackCommandReceivers: List<CommandHandler>,
     private val teamStore: TeamStore,
     private val unknownCommandHandler: UnknownCommandHandler? = null,
@@ -32,26 +33,15 @@ class CommandEndpoint constructor(
     )
     fun receiveCommand(@Command slashCommand: SlashCommand, @RequestHeader headers: HttpHeaders) {
         val team = this.teamStore.findById(slashCommand.teamId)
-        slackCommandReceivers
-            .filter { it.supportsCommand(slashCommand) }
-            .sortedBy { it.order() }
-            .also {
-                if (it.isEmpty() || it.containsOnlySL4JLogger()) {
+        slackCommandReceivers.dispatch(
+            supports = { it.supportsCommand(slashCommand) },
+            order = CommandHandler::order,
+            propagate = CommandHandler::shouldThrowException,
+            beforeDispatch = { matches ->
+                if (matches.all { it is SL4JLoggingHandler }) {
                     unknownCommandHandler?.onUnknownCommand(slashCommand, headers, team)
                 }
-            }
-            .forEach { commandReceiver ->
-                try {
-                    commandReceiver.onSlashCommand(slashCommand, headers, team)
-                } catch (e: Exception) {
-                    if (commandReceiver.shouldThrowException(e)) {
-                        throw e
-                    }
-                }
-            }
-    }
-
-    private fun List<CommandHandler>.containsOnlySL4JLogger(): Boolean {
-        return this.size == 1 && this.first() is SL4JLoggingHandler
+            },
+        ) { it.onSlashCommand(slashCommand, headers, team) }
     }
 }
