@@ -9,10 +9,10 @@ import io.hndrs.slack.broker.installation.InstallationHandler
 class UserInstallationHandler(
     private val slack: Slack,
     private val userStore: UserStore,
-) : InstallationHandler {
+) : InstallationHandler<Unit> {
 
     @Suppress("SpreadOperator")
-    override fun onInstallation(installation: Installation) {
+    override fun onInstallation(installation: Installation, context: Unit) {
         val client = slack.methods(installation.credentials.accessToken)
         val users = mutableListOf<User>()
         val seen = mutableSetOf<String>()

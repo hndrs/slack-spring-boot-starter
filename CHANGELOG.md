@@ -7,6 +7,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Pass typed metadata from the initiating OAuth request to `InstallationHandler<T>` through an optional `InstallationContextProvider<T>`. Use `InstallationHandler<Unit>` for hooks that always run.
 - Replace `TeamStore` with `InstallationStore`. Separate workspace identity from bot credentials and persist OAuth metadata. Command, event and interaction handlers receive `SlackWorkspace`. OAuth grants use `Installation`, while static tokens and legacy records use `ConfiguredWorkspace`.
 - Add ordered `SlackInterceptor` beans for commands, events and interactive callbacks. Logging no longer counts as a matching command handler.
 - Make workspace user imports opt-in with `slack.users.synchronization.enabled=true`. Fetch every page before saving, update existing users and honor `includeDeleted`.

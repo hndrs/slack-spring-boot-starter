@@ -8,6 +8,7 @@ import io.hndrs.slack.broker.credentials.BotCredentials
 import io.hndrs.slack.broker.credentials.OAuthCredentials
 import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.installation.InstallationEndpoint
+import io.hndrs.slack.broker.installation.InstallationHandler
 import io.hndrs.slack.broker.installation.InstallationState
 import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.hndrs.slack.broker.store.team.Team
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpSession
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
@@ -39,7 +41,7 @@ class ManagedOAuthTest {
     private val scopes = listOf("commands", "chat:write")
     private val callback = "https://example.org/slack/oauth/callback?app=dev&region=eu"
     private val config = InstallationEndpoint.Config(credentials, scopes, callback, URI("/done"), URI("/failed"))
-    private val endpoint = InstallationEndpoint(emptyList(), teams, config, slack)
+    private val endpoint = InstallationEndpoint<Unit>(emptyList(), teams, config, slack)
     private val mvc = MockMvcBuilders.standaloneSetup(endpoint).build()
 
     private fun start(): String {
@@ -99,6 +101,44 @@ class ManagedOAuthTest {
     }
 
     @Test
+    fun onlyTheLatestSessionBoundContextReachesHandlers() {
+        data class ProjectContext(val tenant: String)
+        val received = mutableListOf<Pair<String, ProjectContext>>()
+        val handler = InstallationHandler<ProjectContext> { installation, context ->
+            received.add(installation.team.id to context)
+        }
+        val controller = InstallationEndpoint(listOf(handler), teams, config, slack) { request ->
+            ProjectContext(request.getParameter("tenant"))
+        }
+        val client = MockMvcBuilders.standaloneSetup(controller).build()
+        fun begin(tenant: String): String {
+            val location = requireNotNull(client.perform(get("/slack/install").session(session).param("tenant", tenant))
+                .andReturn().response.redirectedUrl)
+            assertFalse(location.contains(tenant))
+            return requireNotNull(UriComponentsBuilder.fromUriString(location).build().queryParams.getFirst("state"))
+        }
+        fun complete(state: String) = client.perform(get("/slack/oauth/callback").session(session)
+            .param("code", "temporary").param("state", state).param("tenant", "forged"))
+            .andReturn().response.redirectedUrl
+
+        every { methods.oauthV2Access(any<OAuthV2AccessRequest>()) } returns OAuthV2AccessResponse().apply {
+            isOk = true
+            team = OAuthV2AccessResponse.Team().also { it.id = "T1" }
+            accessToken = "token"
+            appId = "A1"
+            botUserId = "B1"
+            authedUser = OAuthV2AccessResponse.AuthedUser().also { it.id = "U1" }
+        }
+        val old = begin("previous")
+        val current = begin("customer-42")
+        assertEquals("/failed", complete(old))
+        assertEquals("/done", complete(current))
+        assertEquals("/failed", complete(current))
+        assertEquals(listOf("T1" to ProjectContext("customer-42")), received)
+        assertFalse(session.attributeNames.hasMoreElements())
+    }
+
+    @Test
     fun denialMissingCodeAndExpiredStateCannotBeReplayed() {
         val state = start()
         val denied = get("/slack/oauth/callback").session(session).param("state", state).param("error", "access_denied")
@@ -107,16 +147,19 @@ class ManagedOAuthTest {
         assertEquals(URI("/failed"), endpoint.onInstall(null, start(), session).headers.location)
         assertEquals(URI("/failed"), endpoint.onInstall("code", null, session).headers.location)
         val expired = start()
-        val expiryKey = session.attributeNames.toList().single { it.endsWith(".expiry") }
-        session.setAttribute(expiryKey, Instant.EPOCH)
+        val key = session.attributeNames.toList().single()
+        val pending = session.getAttribute(key) as InstallationState.Pending
+        session.setAttribute(key, pending.copy(expiresAt = Instant.EPOCH))
         assertEquals("/failed", finish(expired))
         verify(exactly = 0) { slack.methods() }
     }
 
     @Test
     fun registeredCallbackCanBeUsedWithoutExplicitRedirects() {
-        val minimal = InstallationEndpoint(emptyList(), teams, InstallationEndpoint.Config(credentials, scopes), slack)
-        assertFalse(minimal.install(session).headers.location.toString().contains("redirect_uri"))
+        val contexts = mutableListOf<Unit>()
+        val handler = InstallationHandler<Unit> { _, context -> contexts.add(context) }
+        val minimal = InstallationEndpoint(listOf(handler), teams, InstallationEndpoint.Config(credentials, scopes), slack)
+        assertFalse(minimal.install(MockHttpServletRequest()).headers.location.toString().contains("redirect_uri"))
         assertEquals(400, minimal.onInstall("code", null, session).statusCode.value())
         val request = slot<OAuthV2AccessRequest>()
         val response = OAuthV2AccessResponse().apply {
@@ -129,6 +172,7 @@ class ManagedOAuthTest {
         }
         every { methods.oauthV2Access(capture(request)) } returns response
         assertEquals(200, minimal.onInstall("code", InstallationState.issue(session), session).statusCode.value())
+        assertSame(Unit, contexts.single())
         assertNull(request.captured.redirectUri)
         response.accessToken = " "
         assertEquals(502, minimal.onInstall("code", InstallationState.issue(session), session).statusCode.value())
