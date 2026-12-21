@@ -5,10 +5,10 @@ import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
 import io.hndrs.slack.broker.command.UnknownCommandHandler
-import io.hndrs.slack.broker.credentials.InstallationTokenProvider
 import io.hndrs.slack.broker.extensions.sample
 import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.installation.SlackWorkspace
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.sample
 import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.mockk.every
@@ -29,7 +29,7 @@ class CommandEndpointTests {
         installationStore.save(Installation.sample("TestId"))
         val sampleEvent = SlashCommand.sample().copy(teamId = "TestId")
         Assertions.assertThrows(Exception::class.java) {
-            CommandEndpoint(listOf(ShouldThrowHandler(), ShouldThrowHandler()), InstallationTokenProvider(installationStore), mockk()).receiveCommand(
+            CommandEndpoint(listOf(ShouldThrowHandler(), ShouldThrowHandler()), SlackWorkspaceResolver.fromStore(installationStore), mockk()).receiveCommand(
                 sampleEvent,
                 HttpHeaders.EMPTY
             )
@@ -61,10 +61,10 @@ class CommandEndpointTests {
         val errorReceiver = ErrorHandler()
         val mismatchReceiver = Unknown()
 
-        CommandEndpoint(listOf(successReceiver, errorReceiver), InstallationTokenProvider(installationStore))
+        CommandEndpoint(listOf(successReceiver, errorReceiver), SlackWorkspaceResolver.fromStore(installationStore))
             .receiveCommand(SlashCommand.sample().copy(teamId = "TestId"), HttpHeaders.EMPTY)
 
-        CommandEndpoint(listOf(), InstallationTokenProvider(installationStore), mismatchReceiver)
+        CommandEndpoint(listOf(), SlackWorkspaceResolver.fromStore(installationStore), mismatchReceiver)
             .receiveCommand(SlashCommand.sample().copy(teamId = "TestId"), HttpHeaders.EMPTY)
 
         Assertions.assertTrue(successReceiver.executed)
@@ -82,7 +82,7 @@ class CommandEndpointTests {
         val successReceiver = SuccessHandler()
         val errorReceiver = ErrorHandler()
 
-        CommandEndpoint(listOf(successReceiver, errorReceiver), InstallationTokenProvider(installationStore), mockk(relaxed = true))
+        CommandEndpoint(listOf(successReceiver, errorReceiver), SlackWorkspaceResolver.fromStore(installationStore), mockk(relaxed = true))
             .receiveCommand(SlashCommand.sample().copy(teamId = "TestId"), HttpHeaders.EMPTY)
 
         Assertions.assertTrue(successReceiver.executed)
@@ -100,7 +100,7 @@ class CommandEndpointTests {
         val store = InMemoryInstallationStore()
         store.save(Installation.sample("TestTeamId"))
 
-        CommandEndpoint(listOf(third, second, first), InstallationTokenProvider(store), mockk())
+        CommandEndpoint(listOf(third, second, first), SlackWorkspaceResolver.fromStore(store), mockk())
             .receiveCommand(event, HttpHeaders.EMPTY)
 
         Assertions.assertEquals(0, first.currentOrder)

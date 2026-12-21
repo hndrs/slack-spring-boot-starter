@@ -1,7 +1,6 @@
 package io.hndrs.slack.broker.broker
 
 import com.slack.api.model.event.UserChangeEvent
-import io.hndrs.slack.broker.credentials.InstallationTokenProvider
 import io.hndrs.slack.broker.event.EventHandler
 import io.hndrs.slack.broker.event.SlackChallenge
 import io.hndrs.slack.broker.event.SlackEvent
@@ -9,6 +8,7 @@ import io.hndrs.slack.broker.event.http.EventEndpoint
 import io.hndrs.slack.broker.extensions.sample
 import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.installation.SlackWorkspace
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.sample
 import io.hndrs.slack.broker.store.event.InMemoryEventStore
 import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
@@ -34,7 +34,7 @@ class EventEndpointTests {
         val successReceiver = SuccessHandler()
         val errorReceiver = ErrorHandler()
 
-        EventEndpoint(listOf(successReceiver, errorReceiver), InstallationTokenProvider(installationStore), eventStore)
+        EventEndpoint(listOf(successReceiver, errorReceiver), SlackWorkspaceResolver.fromStore(installationStore), eventStore)
             .receiveEvents(
                 SlackEvent.sample(UserChangeEvent())
                     .copy(teamId = "TestId"),
@@ -49,7 +49,7 @@ class EventEndpointTests {
     @DisplayName("SlackChallengeTest")
     fun testSlackChallenge() {
         val random = UUID.randomUUID().toString()
-        val receiveEvents = EventEndpoint(listOf(), InstallationTokenProvider(InMemoryInstallationStore()), InMemoryEventStore())
+        val receiveEvents = EventEndpoint(listOf(), SlackWorkspaceResolver.fromStore(InMemoryInstallationStore()), InMemoryEventStore())
             .receiveEvents(SlackChallenge.sample().copy(challenge = random), HttpHeaders.EMPTY)
         Assertions.assertEquals(random, receiveEvents["challenge"])
     }
@@ -66,7 +66,7 @@ class EventEndpointTests {
         val successReceiver = SuccessHandler()
         val errorReceiver = ErrorHandler()
 
-        EventEndpoint(listOf(successReceiver, errorReceiver), InstallationTokenProvider(installationStore), eventStore)
+        EventEndpoint(listOf(successReceiver, errorReceiver), SlackWorkspaceResolver.fromStore(installationStore), eventStore)
             .receiveEvents(
                 SlackEvent.sample(UserChangeEvent())
                     .copy(teamId = "TestId"),
@@ -96,7 +96,7 @@ class EventEndpointTests {
 
         val listOf = listOf(successReceiver, errorReceiver)
 
-        EventEndpoint(listOf(successReceiver, errorReceiver), InstallationTokenProvider(installationStore), eventStore).receiveEvents(
+        EventEndpoint(listOf(successReceiver, errorReceiver), SlackWorkspaceResolver.fromStore(installationStore), eventStore).receiveEvents(
             sampleEvent,
             HttpHeaders.EMPTY
         )
@@ -115,7 +115,7 @@ class EventEndpointTests {
 
         val sampleEvent = SlackEvent.sample(UserChangeEvent()).copy(teamId = "TestId", eventId = "TestEventId")
         Assertions.assertThrows(Exception::class.java) {
-            EventEndpoint(listOf(ShouldThrowHandler(), ShouldThrowHandler()), InstallationTokenProvider(installationStore), eventStore).receiveEvents(
+            EventEndpoint(listOf(ShouldThrowHandler(), ShouldThrowHandler()), SlackWorkspaceResolver.fromStore(installationStore), eventStore).receiveEvents(
                 sampleEvent,
                 HttpHeaders.EMPTY
             )
@@ -133,7 +133,7 @@ class EventEndpointTests {
         val store = InMemoryInstallationStore()
         store.save(Installation.sample("TestTeamId"))
 
-        EventEndpoint(listOf(third, second, first), InstallationTokenProvider(store), InMemoryEventStore())
+        EventEndpoint(listOf(third, second, first), SlackWorkspaceResolver.fromStore(store), InMemoryEventStore())
             .receiveEvents(event, HttpHeaders.EMPTY)
 
         Assertions.assertEquals(0, first.currentOrder)

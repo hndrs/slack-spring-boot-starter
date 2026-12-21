@@ -5,9 +5,9 @@ import io.hndrs.slack.broker.credentials.OAuthCredentials
 import io.hndrs.slack.broker.credentials.OAuthCredentialsProvider
 import io.hndrs.slack.broker.credentials.SigningSecretProvider
 import io.hndrs.slack.broker.credentials.SlackCredentialException
-import io.hndrs.slack.broker.credentials.SlackTokenProvider
 import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.installation.InstallationEndpoint
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.store.event.InMemoryEventStore
 import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.hndrs.slack.broker.store.team.Team
@@ -116,15 +116,15 @@ class SigningSecretTests {
     }
 
     @Test
-    fun defaultProviderUsesCurrentInstallationAndPreservesMetadata() {
+    fun defaultResolverUsesCurrentInstallationAndPreservesMetadata() {
         context.withPropertyValues("slack.application.signing-secret=signed").run {
             val store = it.getBean(InMemoryInstallationStore::class.java)
-            val tokens = it.getBean(SlackTokenProvider::class.java)
+            val resolver = it.getBean(SlackWorkspaceResolver::class.java)
             val installation = Installation(Team("T", "workspace"), BotCredentials("old"), "A1", "B1", "U1", Instant.EPOCH, emptySet())
             store.save(installation)
-            assertEquals(installation, tokens.resolveWorkspace("T"))
+            assertEquals(installation, resolver.resolve("T"))
             store.save(installation.copy(credentials = BotCredentials("rotated")))
-            assertEquals("rotated", tokens.resolve("T"))
+            assertEquals("rotated", resolver.resolve("T").credentials.accessToken)
         }
     }
 
@@ -138,10 +138,10 @@ class SigningSecretTests {
     }
 
     @Test
-    fun customTokenProviderOverridesStaticConfiguration() {
-        val provider = SlackTokenProvider { "custom" }
-        context.withBean(SlackTokenProvider::class.java, Supplier { provider })
+    fun customWorkspaceResolverOverridesStaticConfiguration() {
+        val provider = SlackWorkspaceResolver.singleWorkspace("T", "custom")
+        context.withBean(SlackWorkspaceResolver::class.java, Supplier { provider })
             .withPropertyValues("slack.application.signing-secret=signed", "slack.application.team-id=T")
-            .run { assertEquals(provider, it.getBean(SlackTokenProvider::class.java)) }
+            .run { assertEquals(provider, it.getBean(SlackWorkspaceResolver::class.java)) }
     }
 }

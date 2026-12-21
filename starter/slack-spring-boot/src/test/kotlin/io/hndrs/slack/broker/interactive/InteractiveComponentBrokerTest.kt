@@ -29,7 +29,7 @@ class InteractiveComponentBrokerTest {
     private val underTest: InteractiveComponentBroker = InteractiveComponentBroker(
         blockActionReceivers = setOf(testBlockAction),
         viewClosedReceivers = setOf(testViewClosed),
-        tokens = { workspace.credentials.accessToken },
+        resolver = { workspace },
         interceptors = listOf(interceptor),
         gson = spyk(GsonFactory.createSnakeCase()) {
             every { fromJson(any<String>(), BlockActionPayload::class.java) } returns mockk()

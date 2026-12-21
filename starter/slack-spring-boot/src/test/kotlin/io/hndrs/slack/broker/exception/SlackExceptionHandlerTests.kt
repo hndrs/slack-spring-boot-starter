@@ -5,10 +5,10 @@ import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
 import io.hndrs.slack.broker.command.SlashCommandArgumentResolver
-import io.hndrs.slack.broker.credentials.InstallationTokenProvider
 import io.hndrs.slack.broker.extensions.sample
 import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.installation.SlackWorkspace
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.sample
 import io.hndrs.slack.broker.security.VerificationException
 import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
@@ -139,7 +139,7 @@ internal class SlackExceptionHandlerTests {
         }
 
         private fun commandBroker(exception: Exception): CommandEndpoint {
-            return CommandEndpoint(listOf(ErrorCommand(exception)), InstallationTokenProvider(inMemoryInstallationStore), mockk())
+            return CommandEndpoint(listOf(ErrorCommand(exception)), SlackWorkspaceResolver.fromStore(inMemoryInstallationStore), mockk())
         }
 
         class ErrorCommand(private val exception: Exception) : CommandHandler {

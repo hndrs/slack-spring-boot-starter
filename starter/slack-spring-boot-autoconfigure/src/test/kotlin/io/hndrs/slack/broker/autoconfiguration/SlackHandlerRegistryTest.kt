@@ -10,10 +10,10 @@ import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
 import io.hndrs.slack.broker.command.UnknownCommandHandler
 import io.hndrs.slack.broker.credentials.BotCredentials
-import io.hndrs.slack.broker.credentials.SlackTokenProvider
 import io.hndrs.slack.broker.installation.ConfiguredWorkspace
 import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.installation.SlackWorkspace
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.hndrs.slack.broker.store.team.Team
 import io.mockk.every
@@ -68,6 +68,24 @@ class SlackHandlerRegistryTest {
         var invoked = false
         @SlackCommand("/probe")
         fun probe() { invoked = true }
+    }
+
+    @Test
+    fun customResolverSuppliesAnOAuthGrantWithoutAStoredInstallation() {
+        val handler = GrantHandler()
+        val requests = mutableListOf<String>()
+        val resolver = SlackWorkspaceResolver { id ->
+            requests.add(id)
+            grant
+        }
+        context.withBean(GrantHandler::class.java, Supplier { handler })
+            .withBean(SlackWorkspaceResolver::class.java, Supplier { resolver })
+            .run {
+                val command = SlashCommand("", "T", "", "", "", "", "", "/grant", "", "", "", null, null, "")
+                it.getBean(CommandEndpoint::class.java).receiveCommand(command, HttpHeaders.EMPTY)
+                assertEquals(listOf("T"), requests)
+                assertSame(grant, handler.received)
+            }
     }
 
     @Test
@@ -128,7 +146,7 @@ class SlackHandlerRegistryTest {
         context.withBean("second", Gate::class.java, Supplier { Gate(2) })
             .withBean("first", Gate::class.java, Supplier { Gate(1) })
             .withBean(UnknownCommandHandler::class.java, Supplier { fallback })
-            .withBean(SlackTokenProvider::class.java, Supplier { SlackTokenProvider { "token" } })
+            .withBean(SlackWorkspaceResolver::class.java, Supplier { SlackWorkspaceResolver.singleWorkspace("T", "token") })
             .run {
                 val command = SlashCommand("", "T", "", "", "", "", "", "/missing", "hi", "", "", null, null, "")
                 it.getBean(CommandEndpoint::class.java).receiveCommand(command, HttpHeaders.EMPTY)
@@ -164,7 +182,7 @@ class SlackHandlerRegistryTest {
     }
 
     @Test
-    fun customTokenProviderNeedsNoInstallationAndResolvesPerRequest() {
+    fun customWorkspaceResolverNeedsNoInstallationAndResolvesPerRequest() {
         val commands = Commands()
         val methods = mockk<MethodsClient>()
         val slack = mockk<Slack> {
@@ -172,13 +190,13 @@ class SlackHandlerRegistryTest {
             every { methods("token-T2") } returns methods
         }
         val requests = mutableListOf<String>()
-        val tokens = SlackTokenProvider { id ->
+        val resolver = SlackWorkspaceResolver { id ->
             requests.add(id)
-            "token-$id"
+            ConfiguredWorkspace(Team(id, "Workspace $id"), BotCredentials("token-$id"))
         }
         context.withBean(Commands::class.java, Supplier { commands })
             .withBean(Slack::class.java, Supplier { slack })
-            .withBean(SlackTokenProvider::class.java, Supplier { tokens })
+            .withBean(SlackWorkspaceResolver::class.java, Supplier { resolver })
             .run {
                 val endpoint = it.getBean(CommandEndpoint::class.java)
                 for (id in listOf("T1", "T2")) {
@@ -190,7 +208,7 @@ class SlackHandlerRegistryTest {
                 verify(exactly = 1) { slack.methods("token-T2") }
                 assertSame(methods, commands.client)
                 assertTrue(commands.received is ConfiguredWorkspace)
-                assertEquals(Team("T2"), commands.received?.team)
+                assertEquals(Team("T2", "Workspace T2"), commands.received?.team)
             }
     }
 

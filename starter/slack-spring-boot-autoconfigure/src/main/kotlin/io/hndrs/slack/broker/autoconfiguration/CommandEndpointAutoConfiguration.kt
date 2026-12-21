@@ -8,7 +8,7 @@ import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.DefaultUnknownCommandHandler
 import io.hndrs.slack.broker.command.SlashCommandArgumentResolver
 import io.hndrs.slack.broker.command.UnknownCommandHandler
-import io.hndrs.slack.broker.credentials.SlackTokenProvider
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
@@ -40,10 +40,10 @@ open class CommandEndpointAutoConfiguration(
     open fun commandEndpoint(
         registry: SlackHandlerRegistry,
         interceptors: List<SlackInterceptor>,
-        tokens: SlackTokenProvider,
+        resolver: SlackWorkspaceResolver,
         unknownCommandHandler: UnknownCommandHandler?,
     ): CommandEndpoint {
-        return CommandEndpoint(registry.commands, tokens, unknownCommandHandler, interceptors)
+        return CommandEndpoint(registry.commands, resolver, unknownCommandHandler, interceptors)
     }
 
     /**

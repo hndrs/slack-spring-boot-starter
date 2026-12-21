@@ -2,7 +2,7 @@ package io.hndrs.slack.broker.autoconfiguration
 
 import io.hndrs.slack.broker.SlackInterceptor
 import io.hndrs.slack.broker.autoconfiguration.credentials.SlackSigningSecret
-import io.hndrs.slack.broker.credentials.SlackTokenProvider
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.interactive.InteractiveComponentBroker
 import io.hndrs.slack.broker.interactive.InteractivePayloadResolver
 import org.springframework.boot.autoconfigure.AutoConfiguration
@@ -33,8 +33,8 @@ open class InteractiveComponentAutoConfiguration(private val signingSecret: Slac
     open fun interactiveComponentBroker(
         registry: SlackHandlerRegistry,
         interceptors: List<SlackInterceptor>,
-        tokens: SlackTokenProvider,
+        resolver: SlackWorkspaceResolver,
     ): InteractiveComponentBroker {
-        return InteractiveComponentBroker(registry.actions, registry.closed, tokens, registry.submissions, interceptors = interceptors)
+        return InteractiveComponentBroker(registry.actions, registry.closed, resolver, registry.submissions, interceptors = interceptors)
     }
 }

@@ -14,7 +14,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Move command settings to `slack.commands` and installation settings to `slack.oauth`. OAuth now requires `slack.oauth.enabled=true`.
 - Start workspace bot installation at `GET /slack/install` with configured bot scopes and session-bound state. The callback defaults to `GET /slack/oauth/callback`. Success and error landing pages are optional.
 - Discover interface and annotation handlers independently of HTTP. Configure the in-memory event store with `slack.store.event.capacity` and `slack.store.event.ttl`.
-- Replace the combined credentials chain with independent `SigningSecretProvider`, `OAuthCredentialsProvider` and `SlackTokenProvider` beans.
+- Replace the combined credentials chain with independent `SigningSecretProvider`, `OAuthCredentialsProvider` and `SlackWorkspaceResolver` beans.
 - Load `~/.slack/credentials` as a fallback using `slack.application.*` keys. Environment variables override application files.
 - Configure a single workspace with `SLACK_TEAM_ID` and `SLACK_BOT_TOKEN` or use `InstallationStore` for multiple installations.
 - Allow signing-secret-only MVC apps and discover annotated handlers under lazy initialization.

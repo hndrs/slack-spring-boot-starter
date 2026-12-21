@@ -75,15 +75,24 @@ For multi-workspace OAuth installations, omit both settings. The starter then re
 
 ### Custom beans
 
-Register any of these interfaces from `io.hndrs.slack.broker.credentials` as a Spring bean to replace just that default.
+Register a Spring bean for any of the following interfaces to replace its default. The signing and OAuth providers live in `io.hndrs.slack.broker.credentials`. The workspace resolver lives in `io.hndrs.slack.broker.installation`.
 
 | Bean | When the starter calls it |
 | --- | --- |
 | `SigningSecretProvider` | MVC request verification shares the result of `signingSecret()` across endpoints. |
 | `OAuthCredentialsProvider` | The installation endpoint calls `credentials()` for an `OAuthCredentials(clientId, clientSecret)` when enabled. |
-| `SlackTokenProvider` | Commands, events and interactive callbacks use `resolve(teamId)` for the workspace bot token. |
+| `SlackWorkspaceResolver` | Commands, events and interactive callbacks call `resolve(teamId)` once per delivery to obtain a `SlackWorkspace`. |
 
-A token lambda creates a `ConfiguredWorkspace` with only the workspace ID and bot credentials. Override `resolveWorkspace(teamId)` to provide metadata in the same lookup. Dispatch rejects blank tokens and mismatched workspace IDs.
+The default resolver uses `SlackWorkspaceResolver.singleWorkspace(teamId, token)` for a configured bot or `SlackWorkspaceResolver.fromStore(store)` for stored installations. To use your own token source, return a `ConfiguredWorkspace` from a resolver bean.
+
+```kotlin
+@Bean
+fun slackWorkspaceResolver(vault: WorkspaceVault) = SlackWorkspaceResolver { teamId ->
+    ConfiguredWorkspace(Team(teamId), BotCredentials(vault.botTokenFor(teamId)))
+}
+```
+
+Here `WorkspaceVault` is an application service that looks up the token for the requested team. If your service stores full OAuth grants, return the corresponding `Installation` instead. Dispatch rejects blank tokens and mismatched workspace IDs.
 
 ## HTTP endpoints
 

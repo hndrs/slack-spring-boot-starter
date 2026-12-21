@@ -2,9 +2,9 @@ package io.hndrs.slack.broker.command
 
 import io.hndrs.slack.broker.SlackContext
 import io.hndrs.slack.broker.SlackInterceptor
-import io.hndrs.slack.broker.credentials.SlackTokenProvider
-import io.hndrs.slack.broker.credentials.workspace
 import io.hndrs.slack.broker.dispatch
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
+import io.hndrs.slack.broker.installation.resolveChecked
 import io.hndrs.slack.broker.intercept
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 class CommandEndpoint(
     private val slackCommandReceivers: List<CommandHandler>,
-    private val tokens: SlackTokenProvider,
+    private val resolver: SlackWorkspaceResolver,
     private val unknownCommandHandler: UnknownCommandHandler? = null,
     private val interceptors: List<SlackInterceptor> = emptyList(),
 ) {
@@ -36,7 +36,7 @@ class CommandEndpoint(
         produces = [MediaType.APPLICATION_JSON_VALUE]
     )
     fun receiveCommand(@Command slashCommand: SlashCommand, @RequestHeader headers: HttpHeaders) {
-        val workspace = this.tokens.workspace(slashCommand.teamId)
+        val workspace = this.resolver.resolveChecked(slashCommand.teamId)
         interceptors.intercept(SlackContext(workspace.team.id, slashCommand, headers)) {
             slackCommandReceivers.dispatch(
                 workspace,
