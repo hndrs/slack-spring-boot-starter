@@ -2,7 +2,8 @@
 .gradle
 **/build/
 !gradle/wrapper/gradle-wrapper.jar
-**/gradle/
+**/gradle/*
+!/gradle/libs.versions.toml
 gradle.properties
 
 

@@ -1,3 +1,9 @@
+plugins {
+    id("hndrs.library")
+}
+
+description = "Spring Boot starter for Slack applications"
+
 dependencies {
     api(project(":slack-spring-boot-autoconfigure"))
     api(project(":slack-spring-boot"))

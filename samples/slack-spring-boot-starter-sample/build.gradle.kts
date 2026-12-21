@@ -1,12 +1,13 @@
 plugins {
-    id "org.springframework.boot"
-    id "org.jetbrains.kotlin.plugin.spring"
+    id("hndrs.kotlin")
+    alias(libs.plugins.spring.boot)
+    alias(libs.plugins.spring.kotlin)
 }
 
 dependencies {
+    implementation(platform(libs.spring.bom))
     implementation(project(":slack-spring-boot-starter"))
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("io.kotest:kotest-runner-junit5:6.3.0")
 }
