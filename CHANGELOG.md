@@ -11,6 +11,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Make workspace user imports opt-in with `slack.users.synchronization.enabled=true`. Fetch every page before saving, update existing users and honor `includeDeleted`.
 - Limit HTTP controllers to servlet MVC applications and allow individual overrides, paths and switches. Disable the entire starter with `slack.enabled=false`.
 - Move command settings to `slack.commands` and installation settings to `slack.oauth`. OAuth now requires `slack.oauth.enabled=true`.
+- Start workspace bot installation at `GET /slack/install` with configured bot scopes and session-bound state. The callback defaults to `GET /slack/oauth/callback`. Success and error landing pages are optional.
 - Discover interface and annotation handlers independently of HTTP. Configure the in-memory event store with `slack.store.event.capacity` and `slack.store.event.ttl`.
 - Replace the combined credentials chain with independent `SigningSecretProvider`, `OAuthCredentialsProvider` and `SlackTokenProvider` beans.
 - Load `~/.slack/credentials` as a fallback using `slack.application.*` keys. Environment variables override application files.

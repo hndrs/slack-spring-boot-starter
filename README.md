@@ -94,7 +94,7 @@ The starter registers these controllers in servlet MVC applications. Set the cor
 | `slack.commands` | Yes | `/commands` |
 | `slack.events` | Yes | `/events` |
 | `slack.interactivity` | Yes | `/interactive-components` |
-| `slack.oauth` | No | `/installation` |
+| `slack.oauth` | No | `/slack/install` and `/slack/oauth/callback` |
 
 For example, to accept only events at `/bot/events`, use the following settings alongside your signing secret.
 
@@ -107,6 +107,29 @@ slack.events.path=/bot/events
 With all three signed endpoints off, MVC can start without a signing secret. Non-web applications can discover handlers without registering controllers. Providing your own bean of the corresponding controller type replaces the default. Use `slack.enabled=false` to disable all Slack auto-configuration, including webhooks and local credential discovery.
 
 Set `slack.commands.unknown-command.enabled=false` to disable the default response to unknown commands. Set `slack.logging.enabled=false` to disable the built-in logging interceptor.
+
+## Add to Slack
+
+For workspace bot installations, configure the app's client ID and secret using the [credential settings](#configuration-sources). Enable OAuth and request only the bot scopes your handlers need.
+
+```yaml
+slack:
+  oauth:
+    enabled: true
+    scopes: [commands, "chat:write"]
+    redirect-uri: https://app.example.org/slack/oauth/callback
+```
+
+Register that public HTTPS callback URL in Slack under **OAuth & Permissions**. Link your Add to Slack button to `/slack/install`. The starter handles both steps of the [Slack OAuth v2 flow](https://docs.slack.dev/authentication/installing-with-oauth/).
+
+1. `GET /slack/install` issues a single-use state in the browser's HTTP session and redirects to Slack. Starting another installation in the same session replaces the previous state.
+2. `GET /slack/oauth/callback` validates the state within ten minutes, exchanges the code, saves the workspace bot token in `TeamStore` and calls the installation handlers. A matching state is consumed even when the user declines. Handler failures are logged after the installation has been saved.
+
+If Slack already has the correct default callback registered, omit `slack.oauth.redirect-uri`. When supplied, the starter sends that exact URI during both authorization and token exchange. Set `slack.oauth.install-path` and `slack.oauth.path` to change the local start and callback routes. Changing a local route does not update Slack's registration.
+
+Optionally set `slack.oauth.success-redirect-url` and `slack.oauth.error-redirect-url` to your own landing pages. Without them the callback returns HTTP 200 on success, 400 on denial or invalid input, and 502 on exchange or storage failure.
+
+Use a durable `TeamStore` in production and omit the single-workspace token settings. The callback must reach the same HTTP session as the start request. Across replicas, configure session affinity or shared session storage. This flow stores workspace bot tokens only. Enterprise-wide installs and automatic token rotation are outside its scope.
 
 ## Handler contracts
 
@@ -182,7 +205,7 @@ Inject `io.hndrs.slack.webhook.SlackWebhooks` and call `send("alerts", "Deployme
 - Replace custom `CredentialsProvider` implementations with the [individual providers](#credential-providers). In `~/.slack/credentials`, rename the old `slack_app_*` entries to the `slack.application.*` keys above. Spring application settings and environment variables now override the local file.
 - Replace `SlackClient` and `SpringSlackClient` with the SDK's `Slack` bean and `slack.methods(team.accessToken)`. Replace custom message models with SDK models.
 - Move `SlashCommandReceiver.onReceiveSlashCommand` to `CommandHandler.onSlashCommand` and change the parameter from `SlackCommand` to `SlashCommand`. Replace `EventReceiver` with `EventHandler` and split interactive receivers by payload type.
-- Check Slack's request URLs against the table above. Move `slack.command-endpoint.*` to `slack.commands.*` and `slack.installation-endpoint.*` to `slack.oauth.*`. Enable OAuth explicitly with `slack.oauth.enabled=true` and set both `slack.oauth.success-redirect-url` and `slack.oauth.error-redirect-url`. Generate the Slack authorization URL's state with `InstallationState.issue(session)`. The callback at `GET /installation` requires the same browser session and consumes the state once within ten minutes.
+- Check Slack's request URLs against the table above. Move `slack.command-endpoint.*` to `slack.commands.*` and `slack.installation-endpoint.*` to `slack.oauth.*`. Enable [managed OAuth](#add-to-slack) with `slack.oauth.enabled=true` and `slack.oauth.scopes`. To keep an existing callback registration at `/installation`, set `slack.oauth.path=/installation`. Link to the install route instead of generating state in application code.
 - Provide a durable `TeamStore` for production installations. The default store is in memory. The development file store writes tokens to disk in plaintext.
 - Use the Boot 4 dependency platform and Jackson 3. Applications using Actuator must add it explicitly.
 

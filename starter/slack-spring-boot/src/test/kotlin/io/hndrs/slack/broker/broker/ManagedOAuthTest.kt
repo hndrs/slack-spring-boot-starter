@@ -1,0 +1,126 @@
+package io.hndrs.slack.broker.broker
+
+import com.slack.api.Slack
+import com.slack.api.methods.MethodsClient
+import com.slack.api.methods.request.oauth.OAuthV2AccessRequest
+import com.slack.api.methods.response.oauth.OAuthV2AccessResponse
+import io.hndrs.slack.broker.credentials.OAuthCredentials
+import io.hndrs.slack.broker.installation.InstallationEndpoint
+import io.hndrs.slack.broker.installation.InstallationState
+import io.hndrs.slack.broker.store.team.InMemoryTeamStore
+import io.hndrs.slack.broker.store.team.Team
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
+import java.net.URI
+import java.time.Instant
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.springframework.mock.web.MockHttpSession
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.web.util.UriComponentsBuilder
+import org.springframework.web.util.UriUtils
+
+class ManagedOAuthTest {
+    private val session = MockHttpSession()
+    private val teams = InMemoryTeamStore()
+    private val methods = mockk<MethodsClient>()
+    private val slack = mockk<Slack> { every { methods() } returns this@ManagedOAuthTest.methods }
+    private val credentials = OAuthCredentials("123.456", "client-secret")
+    private val scopes = listOf("commands", "chat:write")
+    private val callback = "https://example.org/slack/oauth/callback?app=dev&region=eu"
+    private val config = InstallationEndpoint.Config(credentials, scopes, callback, URI("/done"), URI("/failed"))
+    private val endpoint = InstallationEndpoint(emptyList(), teams, config, slack)
+    private val mvc = MockMvcBuilders.standaloneSetup(endpoint).build()
+
+    private fun start(): String {
+        val response = mvc.perform(get("/slack/install").session(session)).andReturn().response
+        assertEquals(302, response.status)
+        assertEquals("no-store", response.getHeader("Cache-Control"))
+        val location = requireNotNull(response.redirectedUrl)
+        assertFalse(location.contains(credentials.clientSecret))
+        val url = UriComponentsBuilder.fromUriString(location).build(true)
+        assertEquals("https", url.scheme)
+        assertEquals("slack.com", url.host)
+        assertEquals("/oauth/v2/authorize", url.path)
+        fun parameter(key: String) = UriUtils.decode(requireNotNull(url.queryParams.getFirst(key)), Charsets.UTF_8)
+        assertEquals(credentials.clientId, parameter("client_id"))
+        assertEquals("commands,chat:write", parameter("scope"))
+        assertEquals(callback, parameter("redirect_uri"))
+        return parameter("state").also { assertTrue(it.isNotBlank()) }
+    }
+
+    private fun finish(state: String, browser: MockHttpSession = session) =
+        mvc.perform(get("/slack/oauth/callback").session(browser).param("code", "temporary").param("state", state))
+            .andReturn().response.redirectedUrl
+
+    @Test
+    fun onlyInitiatingSessionCanInstallAndExchangeOnce() {
+        val request = slot<OAuthV2AccessRequest>()
+        every { methods.oauthV2Access(capture(request)) } returns OAuthV2AccessResponse().apply {
+            isOk = true
+            team = OAuthV2AccessResponse.Team().also { it.id = "T1" }
+            accessToken = "new-token"
+        }
+        teams.put(Team("T1", null, "previous"))
+        val state = start()
+        assertEquals("/failed", finish(state, MockHttpSession()))
+        assertEquals("/failed", finish("wrong"))
+        assertEquals("/done", finish(state))
+        assertEquals("/failed", finish(state))
+        verify(exactly = 1) { methods.oauthV2Access(any<OAuthV2AccessRequest>()) }
+        assertEquals("temporary", request.captured.code)
+        assertEquals(callback, request.captured.redirectUri)
+        assertEquals(credentials.clientId, request.captured.clientId)
+        assertEquals(credentials.clientSecret, request.captured.clientSecret)
+        assertEquals("new-token", teams.findById("T1").accessToken)
+    }
+
+    @Test
+    fun denialMissingCodeAndExpiredStateCannotBeReplayed() {
+        val state = start()
+        val denied = get("/slack/oauth/callback").session(session).param("state", state).param("error", "access_denied")
+        assertEquals("/failed", mvc.perform(denied).andReturn().response.redirectedUrl)
+        assertEquals("/failed", finish(state))
+        assertEquals(URI("/failed"), endpoint.onInstall(null, start(), session).headers.location)
+        assertEquals(URI("/failed"), endpoint.onInstall("code", null, session).headers.location)
+        val expired = start()
+        val expiryKey = session.attributeNames.toList().single { it.endsWith(".expiry") }
+        session.setAttribute(expiryKey, Instant.EPOCH)
+        assertEquals("/failed", finish(expired))
+        verify(exactly = 0) { slack.methods() }
+    }
+
+    @Test
+    fun registeredCallbackCanBeUsedWithoutExplicitRedirects() {
+        val minimal = InstallationEndpoint(emptyList(), teams, InstallationEndpoint.Config(credentials, scopes), slack)
+        assertFalse(minimal.install(session).headers.location.toString().contains("redirect_uri"))
+        assertEquals(400, minimal.onInstall("code", null, session).statusCode.value())
+        val request = slot<OAuthV2AccessRequest>()
+        val response = OAuthV2AccessResponse().apply {
+            isOk = true
+            team = OAuthV2AccessResponse.Team().also { it.id = "T1" }
+            accessToken = "token"
+        }
+        every { methods.oauthV2Access(capture(request)) } returns response
+        assertEquals(200, minimal.onInstall("code", InstallationState.issue(session), session).statusCode.value())
+        assertNull(request.captured.redirectUri)
+        response.accessToken = " "
+        assertEquals(502, minimal.onInstall("code", InstallationState.issue(session), session).statusCode.value())
+        assertEquals("token", teams.findById("T1").accessToken)
+    }
+
+    @Test
+    fun rejectsInvalidConfiguration() {
+        for (invalid in listOf("http://example.org", "/callback", "https://user@example.org", "https://example.org/#x")) {
+            assertThrows(IllegalArgumentException::class.java) { InstallationEndpoint.Config(credentials, scopes, invalid) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { InstallationEndpoint.Config(credentials, listOf("a&b")) }
+    }
+}

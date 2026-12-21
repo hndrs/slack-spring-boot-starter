@@ -1,29 +1,22 @@
 package io.hndrs.slack.broker.installation
 
 import com.slack.api.Slack
+import com.slack.api.methods.request.oauth.OAuthV2AccessRequest
+import io.hndrs.slack.broker.credentials.OAuthCredentials
 import io.hndrs.slack.broker.store.team.Team
 import io.hndrs.slack.broker.store.team.TeamStore
 import jakarta.servlet.http.HttpSession
+import java.net.URI
 import org.slf4j.LoggerFactory
+import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import org.springframework.web.server.ResponseStatusException
-import org.springframework.web.servlet.view.RedirectView
+import org.springframework.web.util.UriComponentsBuilder
 
-/**
- * InstallationBroker provides an endpoint that is responsible for installation requests.
- *
- * It will execute all registered [InstallationHandler]s on an installation request
- * If **all** [InstallationHandler]s * execute successfully (return without exception)
- * will redirect to a configurable successRedirectUrl. If any of the registered
- * [InstallationHandler]s throws any exception it will redirect to another configurable errorRedirectUrl
- *
- * Notes:
- * At this point there is no guarantee on the execution order of the [InstallationHandler]s
- */
-@SuppressWarnings("detekt:TooGenericExceptionCaught")
+/** Starts a workspace bot installation and handles Slack's OAuth v2 callback. */
 @RestController
 class InstallationEndpoint(
     private val installationHandlers: List<InstallationHandler>,
@@ -31,64 +24,99 @@ class InstallationEndpoint(
     private val config: Config,
     private val slack: Slack,
 ) {
-    /**
-     * Installation-endpoint which is called by slack
-     * Obtains the token by calling [oauth.access](https://api.slack.com/methods/oauth.access)
-     * and saves the response into the TeamStore
-     */
-    @Suppress("UnusedPrivateMember")
-    @GetMapping(value = ["\${slack.oauth.path:/installation}"])
-    fun onInstall(@RequestParam("code") code: String, @RequestParam("state") state: String, session: HttpSession): RedirectView {
-        if (!InstallationState.consume(session, state)) return RedirectView(config.errorRedirectUrl)
+    @GetMapping("\${slack.oauth.install-path:/slack/install}")
+    fun install(session: HttpSession): ResponseEntity<Void> {
+        val url = UriComponentsBuilder.fromUriString("https://slack.com/oauth/v2/authorize")
+            .queryParam("client_id", config.credentials.clientId)
+            .queryParam("scope", config.scopes.joinToString(","))
+            .queryParam("state", InstallationState.issue(session))
+        config.redirectUri?.let { url.queryParam("redirect_uri", "{callback}") }
+        val destination = url.encode().buildAndExpand(mapOf("callback" to config.redirectUri)).toUri()
+        return redirect(destination)
+    }
+
+    @Suppress("TooGenericExceptionCaught") // SDK and store failures must not expose codes or credentials.
+    @GetMapping("\${slack.oauth.path:/slack/oauth/callback}")
+    fun onInstall(
+        @RequestParam("code", required = false) code: String?,
+        @RequestParam("state", required = false) state: String?,
+        session: HttpSession,
+        @RequestParam("error", required = false) error: String? = null,
+    ): ResponseEntity<Void> {
+        val validState = !state.isNullOrBlank() && InstallationState.consume(session, state)
+        if (!validState || error != null || code.isNullOrBlank()) {
+            return response(HttpStatus.BAD_REQUEST, config.errorRedirectUrl)
+        }
         return try {
             val team = obtainOauthAccess(code)
-            this.teamStore.put(team)
-
-            this.installationHandlers
-                .forEach { receiver ->
-                    try {
-                        receiver.onInstallation(team)
-                    } catch (e: Exception) {
-                        LOG.error("Installation handler failed with {}", e.javaClass.name)
-                    }
-                }
-            RedirectView(this.config.successRedirectUrl)
-        } catch (exception: Exception) {
-            LOG.error("Slack installation failed with {}", exception.javaClass.name)
-            RedirectView(this.config.errorRedirectUrl)
+            teamStore.put(team)
+            notifyHandlers(team)
+            response(HttpStatus.OK, config.successRedirectUrl)
+        } catch (failure: Exception) {
+            LOG.error("Slack installation failed with {}", failure.javaClass.name)
+            response(HttpStatus.BAD_GATEWAY, config.errorRedirectUrl)
         }
     }
 
-    private fun obtainOauthAccess(code: String): Team {
-        return this.slack.methods().oauthV2Access {
-            it
-                .clientId(config.clientId)
-                .clientSecret(config.clientSecret)
-                .code(code)
-        }.let {
-            if (it.isOk) {
-                Team(
-                    teamId = it.team.id,
-                    teamName = it.team.name,
-                    accessToken = it.accessToken
-                )
-            } else {
-                throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "Slack rejected OAuth authorization")
+    @Suppress("TooGenericExceptionCaught") // An optional hook cannot roll back a saved installation.
+    private fun notifyHandlers(team: Team) {
+        for (handler in installationHandlers) {
+            try {
+                handler.onInstallation(team)
+            } catch (failure: Exception) {
+                LOG.error("Installation handler failed with {}", failure.javaClass.name)
             }
         }
     }
 
-    /**
-     * Configuration that is needed to install the app
-     */
-    data class Config(
-        val clientId: String,
-        val clientSecret: String,
-        val successRedirectUrl: String,
-        val errorRedirectUrl: String,
-    )
+    private fun obtainOauthAccess(code: String): Team {
+        val request = OAuthV2AccessRequest.builder()
+            .clientId(config.credentials.clientId)
+            .clientSecret(config.credentials.clientSecret)
+            .code(code)
+            .redirectUri(config.redirectUri)
+            .build()
+        val result = slack.methods().oauthV2Access(request)
+        check(result.isOk && !result.team?.id.isNullOrBlank() && !result.accessToken.isNullOrBlank()) {
+            "Slack did not grant a workspace bot installation"
+        }
+        return Team(result.team.id, result.team.name, result.accessToken)
+    }
 
-    companion object {
-        private val LOG = LoggerFactory.getLogger(InstallationEndpoint::class.java)
+    private fun response(status: HttpStatus, destination: URI?): ResponseEntity<Void> {
+        if (destination != null) return redirect(destination)
+        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).build()
+    }
+
+    private fun redirect(destination: URI): ResponseEntity<Void> {
+        return ResponseEntity.status(HttpStatus.FOUND).location(destination)
+            .cacheControl(CacheControl.noStore()).header("Referrer-Policy", "no-referrer").build()
+    }
+
+    class Config(
+        val credentials: OAuthCredentials,
+        scopes: List<String>,
+        val redirectUri: String? = null,
+        val successRedirectUrl: URI? = null,
+        val errorRedirectUrl: URI? = null,
+    ) {
+        val scopes = scopes.map(String::trim).distinct()
+
+        init {
+            require(this.scopes.isNotEmpty() && this.scopes.all { SCOPE.matches(it) }) {
+                "Set slack.oauth.scopes to a list of bot scopes"
+            }
+            redirectUri?.let {
+                val uri = URI.create(it)
+                require(uri.scheme == "https" && uri.host != null && uri.userInfo == null && uri.fragment == null) {
+                    "slack.oauth.redirect-uri must be an absolute HTTPS callback URL"
+                }
+            }
+        }
+    }
+
+    private companion object {
+        val SCOPE = Regex("[a-zA-Z0-9._:-]+")
+        val LOG = LoggerFactory.getLogger(InstallationEndpoint::class.java)
     }
 }

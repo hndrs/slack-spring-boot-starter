@@ -1,14 +1,13 @@
 package io.hndrs.slack.broker.broker
 
-import com.slack.api.RequestConfigurator
 import com.slack.api.Slack
-import io.hndrs.slack.broker.installation.InstallationState
-import org.springframework.mock.web.MockHttpSession
 import com.slack.api.methods.request.oauth.OAuthV2AccessRequest
 import com.slack.api.methods.response.oauth.OAuthV2AccessResponse
+import io.hndrs.slack.broker.credentials.OAuthCredentials
 import io.hndrs.slack.broker.extensions.sample
 import io.hndrs.slack.broker.installation.InstallationEndpoint
 import io.hndrs.slack.broker.installation.InstallationHandler
+import io.hndrs.slack.broker.installation.InstallationState
 import io.hndrs.slack.broker.store.team.InMemoryTeamStore
 import io.hndrs.slack.broker.store.team.Team
 import io.mockk.every
@@ -16,6 +15,7 @@ import io.mockk.mockk
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.springframework.mock.web.MockHttpSession
 
 @DisplayName("Installation Test Broker Tests")
 class InstallationEndpointTests {
@@ -42,7 +42,7 @@ class InstallationEndpointTests {
 
         val mockSlackClient = mockk<Slack>() {
             every {
-                methods().oauthV2Access(any<RequestConfigurator<OAuthV2AccessRequest.OAuthV2AccessRequestBuilder>>())
+                methods().oauthV2Access(any<OAuthV2AccessRequest>())
             } returns OAuthV2AccessResponse().apply {
                 isOk = true
                 team = OAuthV2AccessResponse.Team().apply {
@@ -77,7 +77,7 @@ class InstallationEndpointTests {
 
         val mockSlackClient = mockk<Slack>() {
             every {
-                methods().oauthV2Access(any<RequestConfigurator<OAuthV2AccessRequest.OAuthV2AccessRequestBuilder>>())
+                methods().oauthV2Access(any<OAuthV2AccessRequest>())
             } returns
                 OAuthV2AccessResponse().apply {
                     isOk = false
@@ -114,6 +114,6 @@ class InstallationEndpointTests {
     }
 
     private companion object {
-        val INSTALLATION_CONFIG = InstallationEndpoint.Config("someClientId", "", "", "")
+        val INSTALLATION_CONFIG = InstallationEndpoint.Config(OAuthCredentials("id", "secret"), listOf("commands"))
     }
 }

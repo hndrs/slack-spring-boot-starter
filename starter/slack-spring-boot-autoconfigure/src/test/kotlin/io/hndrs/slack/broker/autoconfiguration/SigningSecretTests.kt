@@ -57,7 +57,7 @@ class SigningSecretTests {
     fun oauthRequiresClientCredentials() {
         context.withPropertyValues(
             "slack.application.signing-secret=only",
-            "slack.oauth.enabled=true",
+            "slack.oauth.enabled=true", "slack.oauth.scopes=commands",
             "slack.oauth.error-redirect-url=https://example.org/error",
             "slack.oauth.success-redirect-url=https://example.org/ok",
         ).run {
@@ -83,7 +83,7 @@ class SigningSecretTests {
         context.withBean(OAuthCredentialsProvider::class.java, Supplier { provider })
             .withPropertyValues(
                 "slack.application.signing-secret=signed",
-                "slack.oauth.enabled=true",
+                "slack.oauth.enabled=true", "slack.oauth.scopes=commands",
                 "slack.oauth.error-redirect-url=https://example.org/error",
                 "slack.oauth.success-redirect-url=https://example.org/ok",
             ).run {
