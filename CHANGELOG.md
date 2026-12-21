@@ -7,6 +7,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Carry typed data in Slack view metadata and bind it with `@SlackMetadata` on actions, modal submissions and close handlers.
+- Inject `Reply`, `Ephemeral`, `OpenModal` and `UpdateModal` into annotated Slack handlers. `Reply` returns a `SlackMessage` for editing, deleting, reacting and replying in a thread. Inject `SlackMessage` into `@SlackAction` handlers to act on the originating message. Build modals with the official Block Kit DSL or pass an SDK view. `ViewSubmissionReceiver.onViewSubmission` now receives an `UpdateModal` argument.
 - Nest Slack request and handler spans under MVC acknowledgement timing. Trace retries, duplicates and unmatched deliveries, with optional Slack identifiers.
 - Add optional Micrometer observations for Slack acknowledgement latency, retries, duplicate events, handler execution and OAuth outcomes. Customize names and tags with Spring convention beans and configure latency targets through Spring Boot.
 - Pass typed metadata from the initiating OAuth request to `InstallationHandler<T>` through an optional `InstallationContextProvider<T>`. Use `InstallationHandler<Unit>` for hooks that always run.

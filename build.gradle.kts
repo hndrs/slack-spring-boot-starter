@@ -89,3 +89,10 @@ subprojects.filter { it != sample }.forEach { library ->
         executionData(integrationTest.get())
     }
 }
+
+// Handler integration tests exercise the core capabilities through Spring's registry.
+val autoConfigurationTest = project(":slack-spring-boot-autoconfigure").tasks.named<Test>("test")
+project(":slack-spring-boot").tasks.named<JacocoReport>("jacocoTestReport") {
+    dependsOn(autoConfigurationTest)
+    executionData(autoConfigurationTest.get())
+}
