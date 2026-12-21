@@ -405,6 +405,63 @@ Greetings().hello(reply)
 verify(exactly = 1) { reply("Hello!") }
 ```
 
+### Bind button values and submitted forms
+
+Use `@SlackActionValue` and `@SlackForm` from `io.hndrs.slack.broker.annotation` to receive typed inputs alongside capabilities and the raw payload.
+
+Import the Kotlin `value` extension to pass a typed object directly to a button in the SDK's Block Kit DSL. It encodes the object as JSON and checks Slack's [2,000-character button limit](https://docs.slack.dev/reference/block-kit/block-elements/button-element/). Plain strings use the SDK's existing overload. Outside the DSL, use `io.hndrs.slack.broker.interactive.ActionValue.encode` explicitly.
+
+```kotlin
+import io.hndrs.slack.broker.interactive.value
+
+data class ProjectRef(val id: Long)
+
+// Inside an actions block
+button {
+    actionId("feedback.open")
+    text("Leave feedback")
+    value(ProjectRef(42))
+}
+```
+
+Open a modal with the project reference in its metadata. Slack carries the reference through the interaction. The submitted form supplies the text the user entered.
+
+```kotlin
+data class Feedback(val message: String)
+
+@SlackAction("feedback.open")
+fun open(@SlackActionValue project: ProjectRef, modal: OpenModal) {
+    modal {
+        callbackId = "feedback.submit"
+        metadata = project
+        title("Feedback")
+        submit("Send")
+        blocks {
+            input {
+                blockId("comments")
+                label("Your feedback")
+                plainTextInput { actionId("message") }
+            }
+        }
+    }
+}
+
+@SlackViewSubmission("feedback.submit")
+fun submit(
+    @SlackForm form: Feedback,
+    @SlackMetadata project: ProjectRef,
+    payload: ViewSubmissionPayload
+) {
+    feedback.saveIfAuthorized(payload.team.id, payload.user.id, project.id, form.message)
+}
+```
+
+Here `feedback` is an application service. Recheck permissions before saving and keep sensitive data out of button values and metadata.
+
+- **Action values** come from the single action whose `action_id` matches `@SlackAction`. A `String` parameter receives the original text. Selects supply option values or IDs. Multi-selects and checkboxes supply lists.
+- **Forms** use the input's `action_id` as the property name across all blocks in [the submitted view state](https://docs.slack.dev/reference/interaction-payloads/view-interactions-payload/). Use unique action IDs within the view. Text and numeric inputs, dates, times, selections and file IDs bind to the declared property types. Null fields are omitted so nullable properties and Kotlin defaults work. Empty selections remain empty lists.
+- Declare each input annotation at most once on a separate parameter. Invalid signatures fail at startup. Missing required inputs, duplicate IDs and conversion failures prevent handler invocation. Binding does not return field-level errors to Slack. For custom validation or reused action IDs across blocks, inspect `payload.view.state.values` directly.
+
 ### Carry typed data between views
 
 Set `metadata` in an `OpenModal` or `UpdateModal` builder. The starter serializes it as JSON in Slack's `private_metadata`. Use `io.hndrs.slack.broker.annotation.SlackMetadata` to read it as the declared parameter type.

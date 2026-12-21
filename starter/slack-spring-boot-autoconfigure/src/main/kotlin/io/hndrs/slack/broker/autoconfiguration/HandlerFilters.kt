@@ -3,7 +3,6 @@ package io.hndrs.slack.broker.autoconfiguration
 import com.slack.api.model.event.Event
 import com.slack.api.util.json.GsonFactory
 import io.hndrs.slack.broker.annotation.SlackFilter
-import io.hndrs.slack.broker.annotation.SlackMetadata
 import io.hndrs.slack.broker.event.SlackEvent
 import io.hndrs.slack.broker.filter.SlackPredicate
 import io.hndrs.slack.broker.installation.SlackWorkspace
@@ -14,7 +13,13 @@ import org.springframework.core.ResolvableType
 import org.springframework.core.annotation.MergedAnnotations
 
 /** Resolve predicate beans and SDK event constraints once, when registering the method. */
-internal class HandlerFilters(method: Method, payload: Class<*>, eventName: String?, beans: BeanFactory) {
+internal class HandlerFilters(
+    method: Method,
+    inputs: HandlerInputs,
+    payload: Class<*>,
+    eventName: String?,
+    beans: BeanFactory,
+) {
     private val annotations = MergedAnnotations.from(method)
     private val builtIns = BuiltInFilters(method, annotations, payload, eventName)
     private val groups = annotations.stream(SlackFilter::class.java)
@@ -36,8 +41,8 @@ internal class HandlerFilters(method: Method, payload: Class<*>, eventName: Stri
     private val subtype: String?
 
     init {
-        val inputs = method.parameters.filterNot { it.isAnnotationPresent(SlackMetadata::class.java) }.map { it.type }
-        val events = (inputs + predicates.map { it.input }).distinct().filter { Event::class.java.isAssignableFrom(it) }
+        val types = inputs.unbound.map { it.type } + predicates.map { it.input }
+        val events = types.distinct().filter { Event::class.java.isAssignableFrom(it) }
         val subtypes = events.mapNotNull { type ->
             val name = requireNotNull(type.constant("TYPE_NAME")) {
                 "Declare a concrete SDK event with TYPE_NAME on $method"
