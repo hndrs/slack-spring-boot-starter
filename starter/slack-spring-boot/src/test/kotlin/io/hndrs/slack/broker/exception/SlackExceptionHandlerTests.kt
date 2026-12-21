@@ -5,12 +5,13 @@ import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
 import io.hndrs.slack.broker.command.SlashCommandArgumentResolver
-import io.hndrs.slack.broker.credentials.TeamStoreTokenProvider
 import io.hndrs.slack.broker.extensions.sample
+import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.installation.SlackWorkspace
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.sample
 import io.hndrs.slack.broker.security.VerificationException
-import io.hndrs.slack.broker.store.team.InMemoryTeamStore
-import io.hndrs.slack.broker.store.team.Team
+import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.hndrs.slack.broker.toParameterMap
 import io.mockk.mockk
 import java.time.Instant
@@ -72,10 +73,10 @@ internal class SlackExceptionHandlerTests {
     @DisplayName("Integration")
     internal class Integration {
 
-        private val inMemoryTeamStore = InMemoryTeamStore()
+        private val inMemoryInstallationStore = InMemoryInstallationStore()
 
         init {
-            inMemoryTeamStore.put(Team.sample().copy(teamId = "sampleTeamId"))
+            inMemoryInstallationStore.save(Installation.sample("sampleTeamId"))
         }
 
         @Test
@@ -138,13 +139,13 @@ internal class SlackExceptionHandlerTests {
         }
 
         private fun commandBroker(exception: Exception): CommandEndpoint {
-            return CommandEndpoint(listOf(ErrorCommand(exception)), TeamStoreTokenProvider(inMemoryTeamStore), mockk())
+            return CommandEndpoint(listOf(ErrorCommand(exception)), SlackWorkspaceResolver.fromStore(inMemoryInstallationStore), mockk())
         }
 
         class ErrorCommand(private val exception: Exception) : CommandHandler {
             override fun shouldThrowException(exception: Exception) = true
 
-            override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team) {
+            override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, workspace: SlackWorkspace) {
                 throw exception
             }
         }

@@ -4,9 +4,9 @@ import com.google.gson.Gson
 import com.slack.api.util.json.GsonFactory
 import io.hndrs.slack.broker.SlackContext
 import io.hndrs.slack.broker.SlackInterceptor
-import io.hndrs.slack.broker.credentials.SlackTokenProvider
-import io.hndrs.slack.broker.credentials.workspace
 import io.hndrs.slack.broker.dispatch
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
+import io.hndrs.slack.broker.installation.resolveChecked
 import io.hndrs.slack.broker.interactive.views.ViewClosedPayload
 import io.hndrs.slack.broker.interactive.views.ViewClosedReceiver
 import io.hndrs.slack.broker.interactive.views.ViewSubmissionPayload
@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController
 class InteractiveComponentBroker(
     private val blockActionReceivers: Set<BlockActionReceiver>,
     private val viewClosedReceivers: Set<ViewClosedReceiver>,
-    private val tokens: SlackTokenProvider,
+    private val resolver: SlackWorkspaceResolver,
     private val submissions: Set<ViewSubmissionReceiver> = emptySet(),
     private val gson: Gson = GsonFactory.createSnakeCase(),
     private val interceptors: List<SlackInterceptor> = emptyList(),
@@ -44,32 +44,32 @@ class InteractiveComponentBroker(
     )
     fun receiveCommand(@InteractivePayload payloadJson: String, @RequestHeader headers: HttpHeaders) {
         val payload = gson.fromJson(payloadJson, Payload::class.java)
-        val team = this.tokens.workspace(payload.team.id)
+        val workspace = this.resolver.resolveChecked(payload.team.id)
 
         when (payload.type) {
             BlockActionPayload.TYPE -> {
                 val blockActionPayload = gson.fromJson(payloadJson, BlockActionPayload::class.java)
-                interceptors.intercept(SlackContext(team.teamId, blockActionPayload, headers)) {
-                    blockActionReceivers.dispatch(supports = { it.supports(blockActionPayload) }) {
-                        it.onBlockAction(blockActionPayload, headers, team)
+                interceptors.intercept(SlackContext(workspace.team.id, blockActionPayload, headers)) {
+                    blockActionReceivers.dispatch(workspace, supports = { it.supports(blockActionPayload) }) {
+                        it.onBlockAction(blockActionPayload, headers, workspace)
                     }
                 }
             }
 
             ViewClosedPayload.TYPE -> {
                 val viewClosedPayload = gson.fromJson(payloadJson, ViewClosedPayload::class.java)
-                interceptors.intercept(SlackContext(team.teamId, viewClosedPayload, headers)) {
-                    viewClosedReceivers.dispatch(supports = { it.supports(viewClosedPayload) }) {
-                        it.onViewClosed(viewClosedPayload, headers, team)
+                interceptors.intercept(SlackContext(workspace.team.id, viewClosedPayload, headers)) {
+                    viewClosedReceivers.dispatch(workspace, supports = { it.supports(viewClosedPayload) }) {
+                        it.onViewClosed(viewClosedPayload, headers, workspace)
                     }
                 }
             }
 
             "view_submission" -> {
                 val submission = gson.fromJson(payloadJson, ViewSubmissionPayload::class.java)
-                interceptors.intercept(SlackContext(team.teamId, submission, headers)) {
-                    submissions.dispatch(supports = { it.supports(submission) }) {
-                        it.onViewSubmission(submission, headers, team)
+                interceptors.intercept(SlackContext(workspace.team.id, submission, headers)) {
+                    submissions.dispatch(workspace, supports = { it.supports(submission) }) {
+                        it.onViewSubmission(submission, headers, workspace)
                     }
                 }
             }

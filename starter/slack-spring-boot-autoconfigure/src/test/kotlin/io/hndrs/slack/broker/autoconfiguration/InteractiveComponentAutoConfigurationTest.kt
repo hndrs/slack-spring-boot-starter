@@ -1,7 +1,7 @@
 package io.hndrs.slack.broker.autoconfiguration
 
 import io.hndrs.slack.broker.interactive.InteractiveComponentBroker
-import io.hndrs.slack.broker.store.team.InMemoryTeamStore
+import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.kotest.assertions.throwables.shouldNotThrow
 import org.junit.jupiter.api.Test
 import org.springframework.boot.autoconfigure.AutoConfigurations
@@ -12,7 +12,7 @@ class InteractiveComponentAutoConfigurationTest {
     @Test
     fun `interactive component controller is registered`() {
         WebApplicationContextRunner()
-            .withBean(InMemoryTeamStore::class.java)
+            .withBean(InMemoryInstallationStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
                     BaseAutoConfiguration::class.java,

@@ -20,7 +20,7 @@ class InstallationAutoConfigurationTests {
             AutoConfigurations.of(
                 BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java,
                 InstallationEndpointAutoConfiguration::class.java,
-                TeamStoreAutoconfiguration::class.java,
+                InstallationStoreAutoConfiguration::class.java,
                 WebMvcAutoConfiguration::class.java
             )
         )

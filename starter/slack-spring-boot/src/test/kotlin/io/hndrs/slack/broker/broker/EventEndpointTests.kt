@@ -1,16 +1,17 @@
 package io.hndrs.slack.broker.broker
 
 import com.slack.api.model.event.UserChangeEvent
-import io.hndrs.slack.broker.credentials.TeamStoreTokenProvider
 import io.hndrs.slack.broker.event.EventHandler
 import io.hndrs.slack.broker.event.SlackChallenge
 import io.hndrs.slack.broker.event.SlackEvent
 import io.hndrs.slack.broker.event.http.EventEndpoint
 import io.hndrs.slack.broker.extensions.sample
+import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.installation.SlackWorkspace
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.sample
 import io.hndrs.slack.broker.store.event.InMemoryEventStore
-import io.hndrs.slack.broker.store.team.InMemoryTeamStore
-import io.hndrs.slack.broker.store.team.Team
+import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import java.util.*
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.jupiter.api.Assertions
@@ -24,16 +25,16 @@ class EventEndpointTests {
     @Test
     @DisplayName("Broker Test")
     fun brokerTest() {
-        val teamStore = InMemoryTeamStore()
+        val installationStore = InMemoryInstallationStore()
 
         val eventStore = InMemoryEventStore()
 
-        teamStore.put(Team.sample().copy(teamId = "TestId"))
+        installationStore.save(Installation.sample("TestId"))
 
         val successReceiver = SuccessHandler()
         val errorReceiver = ErrorHandler()
 
-        EventEndpoint(listOf(successReceiver, errorReceiver), TeamStoreTokenProvider(teamStore), eventStore)
+        EventEndpoint(listOf(successReceiver, errorReceiver), SlackWorkspaceResolver.fromStore(installationStore), eventStore)
             .receiveEvents(
                 SlackEvent.sample(UserChangeEvent())
                     .copy(teamId = "TestId"),
@@ -48,7 +49,7 @@ class EventEndpointTests {
     @DisplayName("SlackChallengeTest")
     fun testSlackChallenge() {
         val random = UUID.randomUUID().toString()
-        val receiveEvents = EventEndpoint(listOf(), TeamStoreTokenProvider(InMemoryTeamStore()), InMemoryEventStore())
+        val receiveEvents = EventEndpoint(listOf(), SlackWorkspaceResolver.fromStore(InMemoryInstallationStore()), InMemoryEventStore())
             .receiveEvents(SlackChallenge.sample().copy(challenge = random), HttpHeaders.EMPTY)
         Assertions.assertEquals(random, receiveEvents["challenge"])
     }
@@ -56,16 +57,16 @@ class EventEndpointTests {
     @Test
     @DisplayName("Broker Test Without Metrics")
     fun brokerTestWithoutMetrics() {
-        val teamStore = InMemoryTeamStore()
+        val installationStore = InMemoryInstallationStore()
 
         val eventStore = InMemoryEventStore()
 
-        teamStore.put(Team.sample().copy(teamId = "TestId"))
+        installationStore.save(Installation.sample("TestId"))
 
         val successReceiver = SuccessHandler()
         val errorReceiver = ErrorHandler()
 
-        EventEndpoint(listOf(successReceiver, errorReceiver), TeamStoreTokenProvider(teamStore), eventStore)
+        EventEndpoint(listOf(successReceiver, errorReceiver), SlackWorkspaceResolver.fromStore(installationStore), eventStore)
             .receiveEvents(
                 SlackEvent.sample(UserChangeEvent())
                     .copy(teamId = "TestId"),
@@ -79,23 +80,23 @@ class EventEndpointTests {
     @Test
     @DisplayName("Duplicate Event In EventStore")
     fun duplicateEvent() {
-        val teamStore = InMemoryTeamStore()
+        val installationStore = InMemoryInstallationStore()
 
         val sampleEvent = SlackEvent.sample(UserChangeEvent())
             .copy(teamId = "TestId", eventId = "TestEventId")
 
         val eventStore = InMemoryEventStore()
-        // Put sampleEvent in teamStore
+        // Put sampleEvent in installationStore
         eventStore.put(sampleEvent)
 
-        teamStore.put(Team.sample().copy(teamId = "TestId"))
+        installationStore.save(Installation.sample("TestId"))
 
         val successReceiver = SuccessHandler()
         val errorReceiver = ErrorHandler()
 
         val listOf = listOf(successReceiver, errorReceiver)
 
-        EventEndpoint(listOf(successReceiver, errorReceiver), TeamStoreTokenProvider(teamStore), eventStore).receiveEvents(
+        EventEndpoint(listOf(successReceiver, errorReceiver), SlackWorkspaceResolver.fromStore(installationStore), eventStore).receiveEvents(
             sampleEvent,
             HttpHeaders.EMPTY
         )
@@ -107,14 +108,14 @@ class EventEndpointTests {
     @Test
     @DisplayName("MustThrow exceptions are thrown at the end of the execution")
     fun mustThrow() {
-        val teamStore = InMemoryTeamStore()
-        teamStore.put(Team.sample().copy(teamId = "TestId"))
+        val installationStore = InMemoryInstallationStore()
+        installationStore.save(Installation.sample("TestId"))
 
         val eventStore = InMemoryEventStore()
 
         val sampleEvent = SlackEvent.sample(UserChangeEvent()).copy(teamId = "TestId", eventId = "TestEventId")
         Assertions.assertThrows(Exception::class.java) {
-            EventEndpoint(listOf(ShouldThrowHandler(), ShouldThrowHandler()), TeamStoreTokenProvider(teamStore), eventStore).receiveEvents(
+            EventEndpoint(listOf(ShouldThrowHandler(), ShouldThrowHandler()), SlackWorkspaceResolver.fromStore(installationStore), eventStore).receiveEvents(
                 sampleEvent,
                 HttpHeaders.EMPTY
             )
@@ -129,10 +130,10 @@ class EventEndpointTests {
         val second = SecondEventHandler(atomic)
         val third = ThirdEventHandler(atomic)
         val event = SlackEvent.sample(UserChangeEvent()).copy(teamId = "TestTeamId")
-        val store = InMemoryTeamStore()
-        store.put(Team.sample().copy(teamId = "TestTeamId"))
+        val store = InMemoryInstallationStore()
+        store.save(Installation.sample("TestTeamId"))
 
-        EventEndpoint(listOf(third, second, first), TeamStoreTokenProvider(store), InMemoryEventStore())
+        EventEndpoint(listOf(third, second, first), SlackWorkspaceResolver.fromStore(store), InMemoryEventStore())
             .receiveEvents(event, HttpHeaders.EMPTY)
 
         Assertions.assertEquals(0, first.currentOrder)
@@ -146,7 +147,7 @@ class EventEndpointTests {
         }
 
         var currentOrder: Int? = null
-        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, team: Team) {
+        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
             currentOrder = current.getAndIncrement()
         }
     }
@@ -157,7 +158,7 @@ class EventEndpointTests {
         }
 
         var currentOrder: Int? = null
-        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, team: Team) {
+        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
             currentOrder = current.getAndIncrement()
         }
     }
@@ -168,7 +169,7 @@ class EventEndpointTests {
         }
 
         var currentOrder: Int? = null
-        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, team: Team) {
+        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
             currentOrder = current.getAndIncrement()
         }
     }
@@ -176,7 +177,7 @@ class EventEndpointTests {
     class SuccessHandler : EventHandler {
         var executed: Boolean = false
 
-        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, team: Team) {
+        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
             executed = true
         }
     }
@@ -186,14 +187,14 @@ class EventEndpointTests {
 
         var executed: Boolean = false
 
-        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, team: Team) {
+        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
             executed = true
             error("Failing Test Case")
         }
     }
 
     class ShouldThrowHandler : EventHandler {
-        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, team: Team) {
+        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
             error("Simulated error")
         }
 

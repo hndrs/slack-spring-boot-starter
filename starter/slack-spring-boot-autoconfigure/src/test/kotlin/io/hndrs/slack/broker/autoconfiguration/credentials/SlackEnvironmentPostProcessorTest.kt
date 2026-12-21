@@ -4,7 +4,7 @@ import io.hndrs.slack.broker.autoconfiguration.SlackCredentialsAutoConfiguration
 import io.hndrs.slack.broker.credentials.OAuthCredentialsProvider
 import io.hndrs.slack.broker.credentials.SigningSecretProvider
 import io.hndrs.slack.broker.credentials.SlackCredentialException
-import io.hndrs.slack.broker.credentials.SlackTokenProvider
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import java.nio.file.Files
 import java.nio.file.Path
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -56,9 +56,9 @@ class SlackEnvironmentPostProcessorTest {
         start().use {
             assertNull(it.environment.getProperty("server.port"))
             assertEquals("local", it.getBean(SigningSecretProvider::class.java).signingSecret())
-            val tokens = it.getBean(SlackTokenProvider::class.java)
-            assertEquals("local-token", tokens.resolve("T1"))
-            assertThrows(SlackCredentialException::class.java) { tokens.resolve("T2") }
+            val resolver = it.getBean(SlackWorkspaceResolver::class.java)
+            assertEquals("local-token", resolver.resolve("T1").credentials.accessToken)
+            assertThrows(SlackCredentialException::class.java) { resolver.resolve("T2") }
         }
     }
 
@@ -76,7 +76,7 @@ class SlackEnvironmentPostProcessorTest {
             val oauth = it.getBean(OAuthCredentialsProvider::class.java).credentials()
             assertEquals("id", oauth.clientId)
             assertEquals("secret", oauth.clientSecret)
-            assertEquals("ci-token", it.getBean(SlackTokenProvider::class.java).resolve("T2"))
+            assertEquals("ci-token", it.getBean(SlackWorkspaceResolver::class.java).resolve("T2").credentials.accessToken)
         }
         val system = mapOf("slack.application.signing-secret" to "jvm")
         start(variables = variables, system = system).use {

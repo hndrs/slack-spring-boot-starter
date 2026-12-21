@@ -5,10 +5,11 @@ import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.credentials.SigningSecretProvider
 import io.hndrs.slack.broker.event.http.EventEndpoint
 import io.hndrs.slack.broker.installation.InstallationEndpoint
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.interactive.InteractiveComponentBroker
 import io.hndrs.slack.broker.receiver.SlackLoggingInterceptor
 import io.hndrs.slack.broker.store.event.EventStore
-import io.hndrs.slack.broker.store.team.TeamStore
+import io.hndrs.slack.broker.store.installation.InstallationStore
 import java.time.Duration
 import java.util.function.Supplier
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -26,7 +27,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 class SlackAutoConfigurationTest {
     private val starter = AutoConfigurations.of(
         BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java,
-        EventStoreAutoConfiguration::class.java, TeamStoreAutoconfiguration::class.java,
+        EventStoreAutoConfiguration::class.java, InstallationStoreAutoConfiguration::class.java,
         UserStoreAutoConfiguration::class.java, CommandEndpointAutoConfiguration::class.java,
         EventEndpointAutoConfiguration::class.java, InteractiveComponentAutoConfiguration::class.java,
         InstallationEndpointAutoConfiguration::class.java,
@@ -42,7 +43,7 @@ class SlackAutoConfigurationTest {
         web.withPropertyValues("slack.enabled=false", "slack.oauth.enabled=true", "slack.store.user.type=memory").run {
             assertNull(it.startupFailure)
             for (type in listOf(Slack::class.java, SigningSecretProvider::class.java, SlackHandlerRegistry::class.java,
-                EventStore::class.java, TeamStore::class.java, InstallationEndpoint::class.java)) {
+                EventStore::class.java, InstallationStore::class.java, InstallationEndpoint::class.java)) {
                 assertTrue(it.getBeanNamesForType(type).isEmpty(), type.name)
             }
             assertTrue(paths(it).isEmpty())
@@ -77,7 +78,7 @@ class SlackAutoConfigurationTest {
 
     @Test
     fun replacementControllerKeepsExactlyOneMapping() {
-        val replacement = CommandEndpoint(emptyList(), { "token" })
+        val replacement = CommandEndpoint(emptyList(), SlackWorkspaceResolver.singleWorkspace("T", "token"))
         web.withPropertyValues("slack.application.signing-secret=signed", "slack.events.enabled=false")
             .withBean("customCommands", CommandEndpoint::class.java, Supplier { replacement })
             .run {

@@ -1,18 +1,20 @@
 package io.hndrs.slack.broker
 
+import io.hndrs.slack.broker.installation.SlackWorkspace
 import org.slf4j.LoggerFactory
 import org.springframework.core.Ordered
 
 /** All matching handlers run in ascending order. The endpoint owns the HTTP acknowledgement. */
 @Suppress("TooGenericExceptionCaught") // Handler implementations decide which failures should stop dispatch.
 internal fun <H : Any> Iterable<H>.dispatch(
+    workspace: SlackWorkspace,
     supports: (H) -> Boolean,
     order: (H) -> Int = { (it as? Ordered)?.order ?: Ordered.HIGHEST_PRECEDENCE },
     propagate: (H, Exception) -> Boolean = { _, _ -> true },
     onNoMatch: () -> Unit = {},
     invoke: (H) -> Unit,
 ) {
-    val matches = filter(supports).sortedBy(order)
+    val matches = filter { (it !is WorkspaceMatcher || it.supportsWorkspace(workspace)) && supports(it) }.sortedBy(order)
     if (matches.isEmpty()) onNoMatch()
     for (handler in matches) {
         try {

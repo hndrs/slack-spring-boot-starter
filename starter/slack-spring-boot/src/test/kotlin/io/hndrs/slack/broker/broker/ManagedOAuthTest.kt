@@ -4,10 +4,12 @@ import com.slack.api.Slack
 import com.slack.api.methods.MethodsClient
 import com.slack.api.methods.request.oauth.OAuthV2AccessRequest
 import com.slack.api.methods.response.oauth.OAuthV2AccessResponse
+import io.hndrs.slack.broker.credentials.BotCredentials
 import io.hndrs.slack.broker.credentials.OAuthCredentials
+import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.installation.InstallationEndpoint
 import io.hndrs.slack.broker.installation.InstallationState
-import io.hndrs.slack.broker.store.team.InMemoryTeamStore
+import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.hndrs.slack.broker.store.team.Team
 import io.mockk.every
 import io.mockk.mockk
@@ -18,6 +20,7 @@ import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -29,7 +32,7 @@ import org.springframework.web.util.UriUtils
 
 class ManagedOAuthTest {
     private val session = MockHttpSession()
-    private val teams = InMemoryTeamStore()
+    private val teams = InMemoryInstallationStore()
     private val methods = mockk<MethodsClient>()
     private val slack = mockk<Slack> { every { methods() } returns this@ManagedOAuthTest.methods }
     private val credentials = OAuthCredentials("123.456", "client-secret")
@@ -67,8 +70,14 @@ class ManagedOAuthTest {
             isOk = true
             team = OAuthV2AccessResponse.Team().also { it.id = "T1" }
             accessToken = "new-token"
+            refreshToken = "refresh"
+            expiresIn = 3600
+            appId = "A1"
+            botUserId = "B1"
+            scope = "commands, chat:write,commands"
+            authedUser = OAuthV2AccessResponse.AuthedUser().also { it.id = "U1" }
         }
-        teams.put(Team("T1", null, "previous"))
+        teams.save(Installation(Team("T1", null), BotCredentials("previous"), "A1", "B1", "U1", Instant.EPOCH, emptySet()))
         val state = start()
         assertEquals("/failed", finish(state, MockHttpSession()))
         assertEquals("/failed", finish("wrong"))
@@ -79,7 +88,14 @@ class ManagedOAuthTest {
         assertEquals(callback, request.captured.redirectUri)
         assertEquals(credentials.clientId, request.captured.clientId)
         assertEquals(credentials.clientSecret, request.captured.clientSecret)
-        assertEquals("new-token", teams.findById("T1").accessToken)
+        val installed = requireNotNull(teams.findByTeamId("T1"))
+        assertEquals("new-token", installed.credentials.accessToken)
+        assertEquals("refresh", installed.credentials.refreshToken)
+        assertEquals(installed.installedAt.plusSeconds(3600), installed.credentials.expiresAt)
+        assertEquals("A1", installed.appId)
+        assertEquals("B1", installed.botUserId)
+        assertEquals("U1", installed.installedBy)
+        assertEquals(setOf("commands", "chat:write"), installed.scopes)
     }
 
     @Test
@@ -107,13 +123,39 @@ class ManagedOAuthTest {
             isOk = true
             team = OAuthV2AccessResponse.Team().also { it.id = "T1" }
             accessToken = "token"
+            appId = "A1"
+            botUserId = "B1"
+            authedUser = OAuthV2AccessResponse.AuthedUser().also { it.id = "U1" }
         }
         every { methods.oauthV2Access(capture(request)) } returns response
         assertEquals(200, minimal.onInstall("code", InstallationState.issue(session), session).statusCode.value())
         assertNull(request.captured.redirectUri)
         response.accessToken = " "
         assertEquals(502, minimal.onInstall("code", InstallationState.issue(session), session).statusCode.value())
-        assertEquals("token", teams.findById("T1").accessToken)
+        assertEquals("token", teams.findByTeamId("T1")!!.credentials.accessToken)
+    }
+
+    @Test
+    fun incompleteGrantCannotReplaceAnInstallation() {
+        val previous = Installation(Team("T1"), BotCredentials("previous"), "A1", "B1", "U1", Instant.EPOCH, scopes.toSet())
+        teams.save(previous)
+        val response = OAuthV2AccessResponse().apply {
+            isOk = true
+            team = OAuthV2AccessResponse.Team().also { it.id = "T1" }
+            accessToken = "replacement"
+        }
+        every { methods.oauthV2Access(any<OAuthV2AccessRequest>()) } returns response
+        fun rejected() {
+            assertEquals("/failed", finish(start()))
+            assertSame(previous, teams.findByTeamId("T1"))
+        }
+        rejected()
+        response.appId = "A1"
+        rejected()
+        response.botUserId = "B1"
+        rejected()
+        response.authedUser = OAuthV2AccessResponse.AuthedUser().also { it.id = " " }
+        rejected()
     }
 
     @Test

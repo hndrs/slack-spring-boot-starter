@@ -5,10 +5,11 @@ import com.slack.api.methods.request.oauth.OAuthV2AccessRequest
 import com.slack.api.methods.response.oauth.OAuthV2AccessResponse
 import io.hndrs.slack.broker.credentials.OAuthCredentials
 import io.hndrs.slack.broker.extensions.sample
+import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.installation.InstallationEndpoint
 import io.hndrs.slack.broker.installation.InstallationHandler
 import io.hndrs.slack.broker.installation.InstallationState
-import io.hndrs.slack.broker.store.team.InMemoryTeamStore
+import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.hndrs.slack.broker.store.team.Team
 import io.mockk.every
 import io.mockk.mockk
@@ -34,8 +35,8 @@ class InstallationEndpointTests {
     @Test
     @DisplayName("Successful Installation")
     fun successfulInstallation() {
-        val teamStore = InMemoryTeamStore()
-        teamStore.put(Team.sample().copy(teamId = "TestId"))
+        val installationStore = InMemoryInstallationStore()
+        installationStore.save(Installation.sample("TestId"))
 
         val successReceiver = SuccessHandler()
         val errorReceiver = ErrorHandler()
@@ -50,15 +51,18 @@ class InstallationEndpointTests {
                     this.name = "name"
                 }
                 accessToken = "accessToken"
+                appId = "A1"
+                botUserId = "B1"
+                authedUser = OAuthV2AccessResponse.AuthedUser().also { it.id = "U1" }
             }
 
             every { methods(any(), any()) } returns mockk()
         }
 
-        InstallationEndpoint(listOf(successReceiver, errorReceiver), teamStore, INSTALLATION_CONFIG, mockSlackClient)
+        InstallationEndpoint(listOf(successReceiver, errorReceiver), installationStore, INSTALLATION_CONFIG, mockSlackClient)
             .onInstall("code", InstallationState.issue(session), session)
 
-        InstallationEndpoint(listOf(successReceiver, errorReceiver), teamStore, INSTALLATION_CONFIG, mockSlackClient)
+        InstallationEndpoint(listOf(successReceiver, errorReceiver), installationStore, INSTALLATION_CONFIG, mockSlackClient)
             .onInstall("code", InstallationState.issue(session), session)
 
         Assertions.assertTrue(successReceiver.executed)
@@ -68,9 +72,9 @@ class InstallationEndpointTests {
     @Test
     @DisplayName("Error Installation")
     fun errorInstallation() {
-        val teamStore = InMemoryTeamStore()
+        val installationStore = InMemoryInstallationStore()
 
-        teamStore.put(Team.sample().copy(teamId = "TestId"))
+        installationStore.save(Installation.sample("TestId"))
 
         val successReceiver = SuccessHandler()
         val errorReceiver = ErrorHandler()
@@ -84,10 +88,10 @@ class InstallationEndpointTests {
                 }
         }
 
-        InstallationEndpoint(listOf(successReceiver, errorReceiver), teamStore, INSTALLATION_CONFIG, mockSlackClient)
+        InstallationEndpoint(listOf(successReceiver, errorReceiver), installationStore, INSTALLATION_CONFIG, mockSlackClient)
             .onInstall("code", InstallationState.issue(session), session)
 
-        InstallationEndpoint(listOf(successReceiver, errorReceiver), teamStore, INSTALLATION_CONFIG, mockSlackClient)
+        InstallationEndpoint(listOf(successReceiver, errorReceiver), installationStore, INSTALLATION_CONFIG, mockSlackClient)
             .onInstall("code", InstallationState.issue(session), session)
 
         Assertions.assertFalse(successReceiver.executed)
@@ -98,7 +102,7 @@ class InstallationEndpointTests {
 
         var executed: Boolean = false
 
-        override fun onInstallation(team: Team) {
+        override fun onInstallation(installation: Installation) {
             executed = true
         }
     }
@@ -107,7 +111,7 @@ class InstallationEndpointTests {
 
         var executed: Boolean = false
 
-        override fun onInstallation(team: Team) {
+        override fun onInstallation(installation: Installation) {
             executed = true
             error("Failure Test")
         }

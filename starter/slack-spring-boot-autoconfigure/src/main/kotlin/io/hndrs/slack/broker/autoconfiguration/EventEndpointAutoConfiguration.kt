@@ -2,9 +2,9 @@ package io.hndrs.slack.broker.autoconfiguration
 
 import io.hndrs.slack.broker.SlackInterceptor
 import io.hndrs.slack.broker.autoconfiguration.credentials.SlackSigningSecret
-import io.hndrs.slack.broker.credentials.SlackTokenProvider
 import io.hndrs.slack.broker.event.http.EventArgumentResolver
 import io.hndrs.slack.broker.event.http.EventEndpoint
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.store.event.EventStore
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
@@ -40,9 +40,9 @@ open class EventEndpointAutoConfiguration(
     open fun eventEndpoint(
         registry: SlackHandlerRegistry,
         interceptors: List<SlackInterceptor>,
-        tokens: SlackTokenProvider,
+        resolver: SlackWorkspaceResolver,
         eventStore: EventStore,
     ): EventEndpoint {
-        return EventEndpoint(registry.events, tokens, eventStore, interceptors)
+        return EventEndpoint(registry.events, resolver, eventStore, interceptors)
     }
 }

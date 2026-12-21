@@ -6,14 +6,10 @@ import io.hndrs.slack.broker.annotation.SlackEvent
 import io.hndrs.slack.broker.annotation.SlackViewClosed
 import io.hndrs.slack.broker.annotation.SlackViewSubmission
 import io.hndrs.slack.broker.command.SlashCommand
+import io.hndrs.slack.broker.credentials.BotCredentials
+import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.store.installation.InstallationStore
 import io.hndrs.slack.broker.store.team.Team
-import io.hndrs.slack.broker.store.team.TeamStore
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Test
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.web.server.LocalServerPort
-import org.springframework.context.annotation.Import
 import java.net.URI
 import java.net.URLEncoder
 import java.net.http.HttpClient
@@ -24,16 +20,22 @@ import java.util.HexFormat
 import java.util.concurrent.ConcurrentLinkedQueue
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.annotation.Import
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = ["slack.store.team.type=memory", "slack.application.signing-secret=sample-secret",
+    properties = ["slack.store.installation.type=memory", "slack.application.signing-secret=sample-secret",
         "slack.application.client-id=test", "slack.application.client-secret=test", "debug=false", "spring.main.lazy-initialization=true"],
 )
 @Import(SampleApplicationTests.Handlers::class)
 class SampleApplicationTests {
     @LocalServerPort private var port = 0
-    @Autowired private lateinit var teams: TeamStore
+    @Autowired private lateinit var teams: InstallationStore
     @Autowired private lateinit var handlers: Handlers
 
     @Test
@@ -44,7 +46,7 @@ class SampleApplicationTests {
         """.trimIndent()
         assertEquals(401, post("events", event, signed = false))
         assertEquals(503, post("events", event))
-        teams.put(Team("retry", null, "token"))
+        teams.save(Installation(Team("retry", null), BotCredentials("token"), "A1", "B1", "U1", Instant.EPOCH, emptySet()))
         assertEquals(503, post("events", event))
         repeat(2) { assertEquals(200, post("events", event)) }
         assertEquals(2, handlers.attempts.get())
@@ -69,7 +71,7 @@ class SampleApplicationTests {
 
     @Test
     fun signedRequestsReachOnlyMatchingHandlers() {
-        teams.put(Team("T", null, "token"))
+        teams.save(Installation(Team("T", null), BotCredentials("token"), "A1", "B1", "U1", Instant.EPOCH, emptySet()))
         val command = "token=t&team_id=T&team_domain=d&channel_id=C&channel_name=c&user_id=U&user_name=u" +
             "&command=%2Fprobe&text=a%2Ab+%2B&response_url=url&trigger_id=i&api_app_id=A"
         assertEquals(200, post("commands", command))

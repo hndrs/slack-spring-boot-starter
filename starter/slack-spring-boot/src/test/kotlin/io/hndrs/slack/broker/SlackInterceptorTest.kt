@@ -3,6 +3,7 @@ package io.hndrs.slack.broker
 import com.slack.api.model.event.UserChangeEvent
 import io.hndrs.slack.broker.event.SlackEvent
 import io.hndrs.slack.broker.event.http.EventEndpoint
+import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.store.event.InMemoryEventStore
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
@@ -62,7 +63,7 @@ class SlackInterceptorTest {
                 return false
             }
         }
-        val endpoint = EventEndpoint(emptyList(), { "token" }, InMemoryEventStore(), listOf(record("a"), gate))
+        val endpoint = EventEndpoint(emptyList(), SlackWorkspaceResolver.singleWorkspace("T1", "token"), InMemoryEventStore(), listOf(record("a"), gate))
         assertThrows(RuntimeException::class.java) { endpoint.receiveEvents(event, HttpHeaders.EMPTY) }
         repeat(2) { endpoint.receiveEvents(event, HttpHeaders.EMPTY) }
         assertEquals(2, requests)

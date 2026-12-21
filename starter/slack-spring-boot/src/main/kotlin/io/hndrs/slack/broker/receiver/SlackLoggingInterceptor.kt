@@ -2,8 +2,8 @@ package io.hndrs.slack.broker.receiver
 
 import io.hndrs.slack.broker.SlackContext
 import io.hndrs.slack.broker.SlackInterceptor
+import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.installation.InstallationHandler
-import io.hndrs.slack.broker.store.team.Team
 import org.slf4j.LoggerFactory
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
@@ -15,7 +15,7 @@ class SlackLoggingInterceptor : SlackInterceptor, InstallationHandler {
         return true
     }
 
-    override fun onInstallation(team: Team) {
+    override fun onInstallation(installation: Installation) {
         LOG.info("Received Slack installation")
     }
 
