@@ -1,10 +1,12 @@
 package io.hndrs.slack.broker.interactive
 
 import com.google.gson.Gson
+import com.slack.api.model.view.View
 import com.slack.api.util.json.GsonFactory
 import io.hndrs.slack.broker.SlackContext
 import io.hndrs.slack.broker.SlackInterceptor
 import io.hndrs.slack.broker.SlackObservations
+import io.hndrs.slack.broker.capability.UpdateModal
 import io.hndrs.slack.broker.dispatch
 import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.installation.resolveChecked
@@ -35,16 +37,17 @@ class InteractiveComponentBroker(
     private val observations: SlackObservations = SlackObservations(),
 ) {
 
-    /**
-     * Endpoint that receives the commands
-     */
+    /** Return a JSON acknowledgement only when a submission handler requests a view update. */
     @ResponseStatus(HttpStatus.OK)
     @PostMapping(
         path = ["\${slack.interactivity.path:/interactive-components}"],
         consumes = [MediaType.APPLICATION_FORM_URLENCODED_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE]
     )
-    fun receiveCommand(@InteractivePayload payloadJson: String, @RequestHeader headers: HttpHeaders) = observations.request("interaction", headers) { request ->
+    fun receiveCommand(
+        @InteractivePayload payloadJson: String,
+        @RequestHeader headers: HttpHeaders,
+    ): String? = observations.request("interaction", headers) { request ->
         val payload = gson.fromJson(payloadJson, Payload::class.java)
         val workspace = this.resolver.resolveChecked(payload.team.id)
 
@@ -77,12 +80,15 @@ class InteractiveComponentBroker(
             "view_submission" -> {
                 val submission = gson.fromJson(payloadJson, ViewSubmissionPayload::class.java)
                 observations.describe(request, submission)
-                interceptors.intercept(SlackContext(workspace.team.id, submission, headers)) {
-                    submissions.dispatch(
-                        workspace, observations, "view_submission", supports = { it.supports(submission) }, onNoMatch = unmatched,
-                    ) {
-                        it.onViewSubmission(submission, headers, workspace)
+                return@request SubmissionUpdate().use { update ->
+                    interceptors.intercept(SlackContext(workspace.team.id, submission, headers)) {
+                        submissions.dispatch(
+                            workspace, observations, "view_submission", supports = { it.supports(submission) }, onNoMatch = unmatched,
+                        ) {
+                            it.onViewSubmission(submission, headers, workspace, update)
+                        }
                     }
+                    update.view?.let { gson.toJson(mapOf("response_action" to "update", "view" to it)) }
                 }
             }
 
@@ -90,6 +96,26 @@ class InteractiveComponentBroker(
                 request.outcome = "unsupported"
                 LOG.error("Interactive Payload type `{}` not implemented", payload.type)
             }
+        }
+        null
+    }
+
+    private class SubmissionUpdate : UpdateModal, AutoCloseable {
+        private var owner: Thread? = Thread.currentThread()
+        var view: View? = null
+            private set
+
+        override fun invoke(view: View) {
+            check(owner === Thread.currentThread()) { "A submission update must run during synchronous dispatch" }
+            if (this.view == null) {
+                this.view = view
+            } else {
+                LOG.warn("Ignoring an additional modal update for the same submission")
+            }
+        }
+
+        override fun close() {
+            owner = null
         }
     }
 

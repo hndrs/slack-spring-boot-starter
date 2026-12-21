@@ -47,13 +47,13 @@ Map the Slack slash command to your public HTTPS endpoint at `/commands`. Give t
 class Greetings {
     @Async
     @SlackCommand("/hello")
-    fun hello(command: SlashCommand, client: MethodsClient) {
-        client.chatPostMessage { it.channel(command.channelId).text("Hello!") }
+    fun hello(reply: Reply) {
+        reply("Hello!")
     }
 }
 ```
 
-The starter supplies the official `com.slack.api.methods.MethodsClient` using the requesting team's token. The [sample](samples/slack-spring-boot-starter-sample) includes both registration styles.
+Import `io.hndrs.slack.broker.capability.Reply` to post in the originating channel using the requesting team's bot token. For the full Slack Web API, declare a `com.slack.api.methods.MethodsClient` parameter. The [sample](samples/slack-spring-boot-starter-sample) includes both registration styles.
 
 ## Credential providers
 
@@ -217,11 +217,136 @@ class HelpCommand : CommandHandler {
 }
 ```
 
-Every matching handler runs. Lower order values run first. Use Spring `@Order` on mapped methods, `order()` on command/event handlers and `Ordered` on interactive receivers. Avoid registering the same operation twice. The endpoint acknowledges once after synchronous dispatch. Keep work within Slack's three-second budget or delegate to an executor or queue. Async completion order is independent of dispatch order. Modal submissions currently receive an empty acknowledgement.
+Every matching handler runs. Lower order values run first. Use Spring `@Order` on mapped methods, `order()` on command/event handlers and `Ordered` on interactive receivers. Avoid registering the same operation twice. The endpoint acknowledges once after synchronous dispatch. Keep work within Slack's three-second budget or delegate to an executor or queue. Async completion order is independent of dispatch order. Modal submissions receive an empty acknowledgement unless a handler calls `UpdateModal`.
 
 Requests are verified against the raw body before decoding. Avoid filters that consume form data first. The default event store remembers up to 10,000 IDs for ten minutes per process. Tune these limits with `slack.store.event.capacity` and `slack.store.event.ttl` (for example, `15m`). An event ID is recorded after synchronous dispatch succeeds. A completed duplicate receives HTTP 200. The in-memory store rejects concurrent duplicates with HTTP 503 while the first delivery is in progress. Installation lookup, store or handler failures also return HTTP 503 and allow redelivery.
 
 A retry runs the entire event again. Make side effects idempotent by event ID. Interface handlers can return `false` from `shouldThrowException` to acknowledge a best-effort failure and continue. Async failures after dispatch require application-level retries. Custom stores inherit a single-instance, serialized implementation of `EventStore.process`. For multiple replicas, override it with atomic claims in shared storage, release on failure and record completion on success.
+
+### Handler capabilities
+
+Annotated methods can declare the operations they need from `io.hndrs.slack.broker.capability`. The starter binds them to the current delivery. They share the handler's authenticated `MethodsClient`.
+
+| Handler | Available operations |
+| --- | --- |
+| `@SlackCommand` | `Reply`, `Ephemeral`, `OpenModal` |
+| `@SlackAction` | `SlackMessage`, `Reply`, `Ephemeral`, `OpenModal`, `UpdateModal` |
+| `@SlackViewSubmission` | `UpdateModal` |
+| `@SlackEvent("app_mention")`, `@SlackEvent("message")` | `Reply`, `Ephemeral` |
+
+`Reply` posts a new channel message with `chat.postMessage`. `Ephemeral` calls `chat.postEphemeral` for the initiating user in that channel. Both are synchronous Web API calls, separate from the HTTP acknowledgement. For response URLs or custom delivery options, use the SDK or [webhooks](#webhooks-only). Filter bot-generated messages in message event handlers to avoid reply loops.
+
+```kotlin
+@SlackCommand("/preview")
+fun preview(command: SlashCommand, reply: Reply, ephemeral: Ephemeral) {
+    if (command.text.isBlank()) {
+        ephemeral("Enter a message to preview.")
+    } else {
+        reply("Preview ready.")
+    }
+}
+```
+
+`reply("Started")` returns a `SlackMessage`. Use `update(text)`, `react("tada")`, `replyInThread(text)` or `delete()` on that message. Each thread reply returns its own handle. See [handler capabilities and the Slack client](docs/handler-capabilities.md) for examples and design decisions.
+
+For a button on an existing message, inject `SlackMessage` to act on the message that contains the button.
+
+```kotlin
+@SlackAction("approve")
+fun approve(message: SlackMessage) {
+    message.update("Approved")
+    message.react("white_check_mark")
+    message.replyInThread("Approval recorded.")
+}
+```
+
+Handlers requiring `SlackMessage` skip views, ephemeral messages, app unfurls and actions without a channel or message timestamp. Slack enforces the bot's permissions for each operation. Use `Reply` to post a separate top-level message.
+
+`OpenModal` accepts a Slack SDK `View` or a Kotlin builder. The builder delegates `blocks` to [Slack's Block Kit DSL](https://docs.slack.dev/tools/java-slack-sdk/guides/composing-messages/). Open the modal promptly using the incoming trigger. Include a [submit button for input blocks](https://docs.slack.dev/reference/views/modal-views/).
+
+```kotlin
+@SlackCommand("/feedback")
+fun feedback(openModal: OpenModal) {
+    openModal {
+        callbackId = "feedback"
+        title("Feedback")
+        submit("Send")
+        close("Cancel")
+        blocks {
+            input {
+                blockId("feedback")
+                label("Your feedback")
+                plainTextInput {
+                    actionId("message")
+                    multiline(true)
+                }
+            }
+        }
+    }
+}
+```
+
+Use `UpdateModal` to replace the current view with the same builder or an SDK `View`.
+
+```kotlin
+@SlackAction("review")
+fun review(update: UpdateModal) {
+    update {
+        callbackId = "confirm"
+        title("Review")
+        submit("Confirm")
+        blocks { section { markdownText("Ready to continue?") } }
+    }
+}
+
+@SlackViewSubmission("confirm")
+fun confirm(update: UpdateModal) {
+    update {
+        title("Done")
+        blocks { section { markdownText("Confirmed!") } }
+    }
+}
+```
+
+For a button inside a modal, the starter calls `views.update` with the current view ID and hash. For a submission, it sends the first update in the [Slack acknowledgement](https://docs.slack.dev/surfaces/modals/) and logs a warning for additional updates. Call it synchronously. An empty acknowledgement closes the submitted view. Interface handlers receive `UpdateModal` as the fourth argument of `ViewSubmissionReceiver.onViewSubmission`.
+
+Unsupported signatures fail at startup. Some actions originate in views without a channel, and some message events lack a user. An operation that needs a missing ID fails when called, before sending a request. Slack responses with `ok=false` raise `IllegalStateException` and follow the handler's normal error policy.
+
+To test a handler directly, use MockK as in [HelloCommandTest](samples/slack-spring-boot-starter-sample/src/test/kotlin/io/hndrs/slack/sample/HelloCommandTest.kt).
+
+```kotlin
+val reply = mockk<Reply>(relaxed = true)
+Greetings().hello(reply)
+verify(exactly = 1) { reply("Hello!") }
+```
+
+### Carry typed data between views
+
+Set `metadata` in an `OpenModal` or `UpdateModal` builder. The starter serializes it as JSON in Slack's `private_metadata`. Use `io.hndrs.slack.broker.annotation.SlackMetadata` to read it as the declared parameter type.
+
+```kotlin
+data class Deployment(val environment: String)
+
+@SlackAction("choose-production")
+fun review(update: UpdateModal) {
+    update {
+        callbackId = "deploy"
+        metadata = Deployment("production")
+        title("Review")
+        submit("Deploy")
+        blocks { section { markdownText("Deploy to production?") } }
+    }
+}
+
+@SlackViewSubmission("deploy")
+fun deploy(payload: ViewSubmissionPayload, @SlackMetadata deployment: Deployment) {
+    deployments.enqueueIfAuthorized(payload.team.id, payload.user.id, deployment.environment)
+}
+```
+
+Here, `deployments` is an application service. Recheck permissions before acting. Keep metadata small and free of secrets. Slack receives the encoded value and [limits it to 3,000 characters](https://docs.slack.dev/reference/views/modal-views/). Assign `metadata` again on each replacement view if you need it in the next step.
+
+A handler can declare one `@SlackMetadata` parameter on `@SlackAction`, `@SlackViewSubmission` or `@SlackViewClosed`. Missing or invalid JSON prevents invocation. For optional data, inspect `payload.view?.privateMetadata` directly. Actions on [App Home views](https://docs.slack.dev/reference/views/home-tab-views/) support the same binding. When building a view with the SDK, use `.privateMetadata(ViewMetadata.encode(data))` from `io.hndrs.slack.broker.interactive.views.ViewMetadata`.
 
 ## Interceptors
 

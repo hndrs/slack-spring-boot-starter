@@ -16,3 +16,7 @@ annotation class SlackViewClosed(val value: String)
 
 @Target(AnnotationTarget.FUNCTION)
 annotation class SlackViewSubmission(val value: String)
+
+/** Decode the current view's private_metadata as the annotated parameter's declared type. */
+@Target(AnnotationTarget.VALUE_PARAMETER)
+annotation class SlackMetadata

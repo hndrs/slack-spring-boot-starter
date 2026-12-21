@@ -1,6 +1,7 @@
 package io.hndrs.slack.broker.interactive.views
 
 import com.slack.api.model.view.View
+import io.hndrs.slack.broker.capability.UpdateModal
 import io.hndrs.slack.broker.installation.SlackWorkspace
 import org.springframework.http.HttpHeaders
 
@@ -13,5 +14,10 @@ data class ViewSubmissionPayload(
 
 interface ViewSubmissionReceiver {
     fun supports(payload: ViewSubmissionPayload): Boolean = true
-    fun onViewSubmission(payload: ViewSubmissionPayload, headers: HttpHeaders, workspace: SlackWorkspace)
+    fun onViewSubmission(
+        payload: ViewSubmissionPayload,
+        headers: HttpHeaders,
+        workspace: SlackWorkspace,
+        updateModal: UpdateModal,
+    )
 }
