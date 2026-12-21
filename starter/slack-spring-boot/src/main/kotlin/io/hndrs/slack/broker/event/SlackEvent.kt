@@ -61,7 +61,14 @@ data class SlackEvent(
     @JsonProperty("event_id") val eventId: String,
     @JsonProperty("event_time") val eventTime: Int,
     @JsonProperty("event") val event: Map<String, Any>,
+    @JsonProperty("authorizations") val authorizations: List<Authorization>? = null,
 ) : EventRequest(type, token) {
+
+    data class Authorization(
+        @JsonProperty("team_id") val teamId: String? = null,
+        @JsonProperty("user_id") val userId: String? = null,
+        @JsonProperty("is_bot") val isBot: Boolean = false,
+    )
 
     fun isOfType(type: String): Boolean = this.event["type"] == type
 

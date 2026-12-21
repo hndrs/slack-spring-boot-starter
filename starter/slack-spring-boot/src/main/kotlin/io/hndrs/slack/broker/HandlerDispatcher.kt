@@ -16,7 +16,7 @@ internal fun <H : Any> Iterable<H>.dispatch(
     onNoMatch: () -> Unit = {},
     invoke: (H) -> Unit,
 ) {
-    val matches = filter { (it !is WorkspaceMatcher || it.supportsWorkspace(workspace)) && supports(it) }.sortedBy(order)
+    val matches = filter { supports(it) && (it !is WorkspaceMatcher || it.supportsWorkspace(workspace)) }.sortedBy(order)
     if (matches.isEmpty()) onNoMatch()
     for (handler in matches) {
         try {
