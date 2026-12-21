@@ -29,7 +29,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Support both interface and annotation handlers for commands, events, block actions and modal callbacks.
 - Add a standalone webhook module for incoming webhooks and delayed responses.
 - Verify signed request bytes before parsing, require single-use OAuth state and bound in-memory event deduplication.
-- Migrate publishing to the Maven Central Portal. See the [migration guide](README.md#migrating-from-30).
+- Migrate publishing to the Maven Central Portal.
 
 ## [3.0.0]
 

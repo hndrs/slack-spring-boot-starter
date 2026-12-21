@@ -257,8 +257,6 @@ Use timer counts for throughput and errors. For example, divide `slack.handler` 
 - **OAuth** uses `type=install` and `type=oauth_callback`. A callback can succeed, fail, be declined by the user (`declined`) or fail validation (`rejected`). A failed post-installation hook leaves a successful grant intact.
 - **Handler names** come from registered bean methods or handler classes. Slack payloads, workspace IDs, credentials and raw retry values are excluded from metric tags.
 
-These timers replace the individual 3.x Slack counters. Update dashboards to use the timer counts and tags above.
-
 ### Tracing
 
 With a Micrometer tracing bridge configured, a synchronous delivery to an annotated handler can produce the following trace.
@@ -320,15 +318,3 @@ slack:
 ```
 
 Inject `io.hndrs.slack.webhook.SlackWebhooks` and call `send("alerts", "Deployment complete")` or pass an SDK `Payload` for Block Kit. Use `respond(command.responseUrl, payload)` only with verified Slack response URLs. Delivery is synchronous. Handle `WebhookDeliveryException` for transport and non-2xx errors. Treat webhook URLs as secrets.
-
-## Migrating from 3.0
-
-- If you relied on automatic user downloads, enable [workspace user synchronization](#workspace-user-synchronization) explicitly.
-- Replace custom `CredentialsProvider` implementations with the [individual providers](#credential-providers). In `~/.slack/credentials`, rename the old `slack_app_*` entries to the `slack.application.*` keys above. Spring application settings and environment variables now override the local file.
-- Replace `SlackClient` and `SpringSlackClient` with the SDK's `Slack` bean and the `slack.methods(workspace)` extension. Replace custom message models with SDK models.
-- Move `SlashCommandReceiver.onReceiveSlashCommand` to `CommandHandler.onSlashCommand` and change the parameter from `SlackCommand` to `SlashCommand`. Replace `EventReceiver` with `EventHandler` and split interactive receivers by payload type.
-- Check Slack's request URLs against the table above. Move `slack.command-endpoint.*` to `slack.commands.*` and `slack.installation-endpoint.*` to `slack.oauth.*`. Enable [managed OAuth](#add-to-slack) with `slack.oauth.enabled=true` and `slack.oauth.scopes`. To keep an existing callback registration at `/installation`, set `slack.oauth.path=/installation`. Link to the install route instead of generating state in application code.
-- Replace `TeamStore` with [`InstallationStore`](#workspace-installations) and rename `slack.store.team.type` to `slack.store.installation.type`. Change command, event and interaction handler parameters from `Team` to `SlackWorkspace`. Read workspace identity from `workspace.team.id` and `workspace.team.name`. Use `InstallationHandler<Unit> { installation, _ -> ... }` for a simple post-installation hook or [provide a typed context](#link-a-slack-workspace-to-a-project).
-- Use the Boot 4 dependency platform and Jackson 3. Applications using Actuator must add it explicitly.
-
-See the [changelog](CHANGELOG.md) for historical releases.
