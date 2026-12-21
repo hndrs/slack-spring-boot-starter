@@ -1,6 +1,6 @@
 package io.hndrs.slack.broker.interactive
 
-import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.installation.SlackWorkspace
 import org.springframework.http.HttpHeaders
 
 /**
@@ -18,7 +18,7 @@ interface BlockActionReceiver {
      * method that will only be invoked when [supports] returned true
      *
      * @param payload the incoming [BlockActionPayload]
-     * @param installation the current workspace bot installation
+     * @param workspace the current Slack workspace
      */
-    fun onBlockAction(payload: BlockActionPayload, headers: HttpHeaders, installation: Installation)
+    fun onBlockAction(payload: BlockActionPayload, headers: HttpHeaders, workspace: SlackWorkspace)
 }

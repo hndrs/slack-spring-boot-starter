@@ -1,6 +1,7 @@
 package io.hndrs.slack.broker.credentials
 
-import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.installation.ConfiguredWorkspace
+import io.hndrs.slack.broker.installation.SlackWorkspace
 import io.hndrs.slack.broker.store.installation.InstallationStore
 import io.hndrs.slack.broker.store.team.Team
 import java.time.Instant
@@ -38,21 +39,21 @@ fun interface SlackTokenProvider {
     fun resolve(teamId: String): String
 
     /** A token lambda needs no installation store. */
-    fun resolveInstallation(teamId: String): Installation = Installation(Team(teamId), BotCredentials(resolve(teamId)))
+    fun resolveWorkspace(teamId: String): SlackWorkspace = ConfiguredWorkspace(Team(teamId), BotCredentials(resolve(teamId)))
 }
 
 class InstallationTokenProvider(private val store: InstallationStore) : SlackTokenProvider {
-    override fun resolve(teamId: String): String = resolveInstallation(teamId).credentials.accessToken
+    override fun resolve(teamId: String): String = resolveWorkspace(teamId).credentials.accessToken
 
-    override fun resolveInstallation(teamId: String): Installation =
+    override fun resolveWorkspace(teamId: String): SlackWorkspace =
         store.findByTeamId(teamId)?.takeIf { it.team.id == teamId }
             ?: throw SlackCredentialException("No Slack installation for the requested workspace")
 }
 
-internal fun SlackTokenProvider.workspace(teamId: String): Installation {
-    val installation = resolveInstallation(teamId)
-    if (installation.team.id != teamId) throw SlackCredentialException("Unexpected Slack workspace")
-    return installation
+internal fun SlackTokenProvider.workspace(teamId: String): SlackWorkspace {
+    val workspace = resolveWorkspace(teamId)
+    if (workspace.team.id != teamId) throw SlackCredentialException("Unexpected Slack workspace")
+    return workspace
 }
 
 class SlackCredentialException(message: String) : RuntimeException(message)

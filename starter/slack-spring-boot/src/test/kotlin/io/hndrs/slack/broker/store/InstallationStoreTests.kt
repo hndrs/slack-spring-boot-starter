@@ -1,6 +1,7 @@
 package io.hndrs.slack.broker.store
 
 import io.hndrs.slack.broker.credentials.BotCredentials
+import io.hndrs.slack.broker.installation.ConfiguredWorkspace
 import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.store.installation.FileInstallationStore
 import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
@@ -41,14 +42,14 @@ class InstallationStoreTests {
     private fun verifyStore(store: InstallationStore) {
         assertNull(store.findByTeamId("T1"))
         store.save(grant)
-        val saved = requireNotNull(store.findByTeamId("T1"))
+        val saved = store.findByTeamId("T1") as Installation
         assertEquals(grant, saved.copy(credentials = grant.credentials))
         assertEquals("access-secret", saved.credentials.accessToken)
         assertEquals("refresh-secret", saved.credentials.refreshToken)
         assertEquals(now.plusSeconds(60), saved.credentials.expiresAt)
         store.save(grant.copy(team = Team("T2")))
-        store.save(Installation(Team("T1"), BotCredentials("new")))
-        val replacement = requireNotNull(store.findByTeamId("T1"))
+        store.save(grant.copy(credentials = BotCredentials("new"), scopes = emptySet()))
+        val replacement = store.findByTeamId("T1") as Installation
         assertEquals("new", replacement.credentials.accessToken)
         assertNull(replacement.credentials.refreshToken)
         assertEquals(emptySet<String>(), replacement.scopes)
@@ -68,7 +69,7 @@ class InstallationStoreTests {
         val current = requireNotNull(store.findByTeamId("T1"))
         assertEquals("after", current.team.name)
         assertEquals("new", current.credentials.accessToken)
-        assertNull(current.installedAt)
+        assertEquals(ConfiguredWorkspace::class.java, current.javaClass)
         store.deleteByTeamId("T1")
         assertNull(FileInstallationStore(file).findByTeamId("T1"))
     }

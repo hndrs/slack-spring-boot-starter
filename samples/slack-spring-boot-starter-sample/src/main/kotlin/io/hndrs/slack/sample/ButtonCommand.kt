@@ -5,7 +5,7 @@ import com.slack.api.methods.kotlin_extension.request.chat.blocks
 import com.slack.api.model.kotlin_extension.block.element.ButtonStyle
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
-import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.installation.SlackWorkspace
 import io.hndrs.slack.broker.util.methods
 import java.util.*
 import org.slf4j.LoggerFactory
@@ -16,8 +16,8 @@ import org.springframework.stereotype.Component
 class ButtonCommand(
     private val slack: Slack,
 ) : CommandHandler {
-    override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
-        slack.methods(installation).chatPostMessage {
+    override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, workspace: SlackWorkspace) {
+        slack.methods(workspace).chatPostMessage {
             it.blocks {
                 actions {
                     button {

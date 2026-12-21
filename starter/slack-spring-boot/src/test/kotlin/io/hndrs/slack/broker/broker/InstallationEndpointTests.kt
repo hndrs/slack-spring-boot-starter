@@ -51,6 +51,9 @@ class InstallationEndpointTests {
                     this.name = "name"
                 }
                 accessToken = "accessToken"
+                appId = "A1"
+                botUserId = "B1"
+                authedUser = OAuthV2AccessResponse.AuthedUser().also { it.id = "U1" }
             }
 
             every { methods(any(), any()) } returns mockk()

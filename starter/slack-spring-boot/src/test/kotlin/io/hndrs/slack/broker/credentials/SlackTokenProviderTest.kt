@@ -1,6 +1,6 @@
 package io.hndrs.slack.broker.credentials
 
-import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.installation.ConfiguredWorkspace
 import io.hndrs.slack.broker.store.installation.InstallationStore
 import io.hndrs.slack.broker.store.team.Team
 import io.mockk.every
@@ -25,7 +25,7 @@ class SlackTokenProviderTest {
     @Test
     fun rejectsInstallationForAnotherWorkspace() {
         val teams = mockk<InstallationStore>()
-        every { teams.findByTeamId("T1") } returns Installation(Team("T2", null), BotCredentials("other-token"))
+        every { teams.findByTeamId("T1") } returns ConfiguredWorkspace(Team("T2", null), BotCredentials("other-token"))
         val provider = InstallationTokenProvider(teams)
         assertThrows(SlackCredentialException::class.java) { provider.workspace("T1") }
     }

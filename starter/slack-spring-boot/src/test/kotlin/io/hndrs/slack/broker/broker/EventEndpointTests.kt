@@ -8,6 +8,7 @@ import io.hndrs.slack.broker.event.SlackEvent
 import io.hndrs.slack.broker.event.http.EventEndpoint
 import io.hndrs.slack.broker.extensions.sample
 import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.installation.SlackWorkspace
 import io.hndrs.slack.broker.sample
 import io.hndrs.slack.broker.store.event.InMemoryEventStore
 import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
@@ -146,7 +147,7 @@ class EventEndpointTests {
         }
 
         var currentOrder: Int? = null
-        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, installation: Installation) {
+        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
             currentOrder = current.getAndIncrement()
         }
     }
@@ -157,7 +158,7 @@ class EventEndpointTests {
         }
 
         var currentOrder: Int? = null
-        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, installation: Installation) {
+        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
             currentOrder = current.getAndIncrement()
         }
     }
@@ -168,7 +169,7 @@ class EventEndpointTests {
         }
 
         var currentOrder: Int? = null
-        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, installation: Installation) {
+        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
             currentOrder = current.getAndIncrement()
         }
     }
@@ -176,7 +177,7 @@ class EventEndpointTests {
     class SuccessHandler : EventHandler {
         var executed: Boolean = false
 
-        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, installation: Installation) {
+        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
             executed = true
         }
     }
@@ -186,14 +187,14 @@ class EventEndpointTests {
 
         var executed: Boolean = false
 
-        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, installation: Installation) {
+        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
             executed = true
             error("Failing Test Case")
         }
     }
 
     class ShouldThrowHandler : EventHandler {
-        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, installation: Installation) {
+        override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
             error("Simulated error")
         }
 

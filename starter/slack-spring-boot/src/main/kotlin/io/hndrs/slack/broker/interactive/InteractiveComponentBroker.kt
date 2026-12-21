@@ -44,32 +44,32 @@ class InteractiveComponentBroker(
     )
     fun receiveCommand(@InteractivePayload payloadJson: String, @RequestHeader headers: HttpHeaders) {
         val payload = gson.fromJson(payloadJson, Payload::class.java)
-        val installation = this.tokens.workspace(payload.team.id)
+        val workspace = this.tokens.workspace(payload.team.id)
 
         when (payload.type) {
             BlockActionPayload.TYPE -> {
                 val blockActionPayload = gson.fromJson(payloadJson, BlockActionPayload::class.java)
-                interceptors.intercept(SlackContext(installation.team.id, blockActionPayload, headers)) {
-                    blockActionReceivers.dispatch(supports = { it.supports(blockActionPayload) }) {
-                        it.onBlockAction(blockActionPayload, headers, installation)
+                interceptors.intercept(SlackContext(workspace.team.id, blockActionPayload, headers)) {
+                    blockActionReceivers.dispatch(workspace, supports = { it.supports(blockActionPayload) }) {
+                        it.onBlockAction(blockActionPayload, headers, workspace)
                     }
                 }
             }
 
             ViewClosedPayload.TYPE -> {
                 val viewClosedPayload = gson.fromJson(payloadJson, ViewClosedPayload::class.java)
-                interceptors.intercept(SlackContext(installation.team.id, viewClosedPayload, headers)) {
-                    viewClosedReceivers.dispatch(supports = { it.supports(viewClosedPayload) }) {
-                        it.onViewClosed(viewClosedPayload, headers, installation)
+                interceptors.intercept(SlackContext(workspace.team.id, viewClosedPayload, headers)) {
+                    viewClosedReceivers.dispatch(workspace, supports = { it.supports(viewClosedPayload) }) {
+                        it.onViewClosed(viewClosedPayload, headers, workspace)
                     }
                 }
             }
 
             "view_submission" -> {
                 val submission = gson.fromJson(payloadJson, ViewSubmissionPayload::class.java)
-                interceptors.intercept(SlackContext(installation.team.id, submission, headers)) {
-                    submissions.dispatch(supports = { it.supports(submission) }) {
-                        it.onViewSubmission(submission, headers, installation)
+                interceptors.intercept(SlackContext(workspace.team.id, submission, headers)) {
+                    submissions.dispatch(workspace, supports = { it.supports(submission) }) {
+                        it.onViewSubmission(submission, headers, workspace)
                     }
                 }
             }

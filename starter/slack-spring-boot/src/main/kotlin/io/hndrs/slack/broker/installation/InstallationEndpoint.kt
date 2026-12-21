@@ -86,9 +86,9 @@ class InstallationEndpoint(
         return Installation(
             team = Team(result.team.id, result.team.name),
             credentials = BotCredentials(result.accessToken, result.refreshToken, result.expiresIn?.let { now.plusSeconds(it.toLong()) }),
-            appId = result.appId,
-            botUserId = result.botUserId,
-            installedBy = result.authedUser?.id,
+            appId = requireNotNull(result.appId),
+            botUserId = requireNotNull(result.botUserId),
+            installedBy = requireNotNull(result.authedUser?.id),
             installedAt = now,
             scopes = result.scope.orEmpty().split(',').map(String::trim).filter(String::isNotEmpty).toSet(),
         )

@@ -2,7 +2,7 @@ package io.hndrs.slack.broker.event
 
 import com.slack.api.model.event.Event
 import com.slack.api.util.json.GsonFactory
-import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.installation.SlackWorkspace
 import kotlin.reflect.KClass
 import kotlin.reflect.full.staticProperties
 import org.springframework.core.Ordered
@@ -25,9 +25,9 @@ interface EventHandler {
      * will be executed if [supportsEvent] returned true
      *
      * @param slackEvent the incoming event
-     * @param installation the workspace installation
+     * @param workspace the resolved Slack workspace
      */
-    fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, installation: Installation)
+    fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace)
 
     /**
      * Method that determines if an exception in this receiver should be thrown
@@ -45,16 +45,16 @@ interface EventHandler {
 
 abstract class TypedEventHandler<T : Event>(private val clazz: KClass<T>) : EventHandler {
 
-    final override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, installation: Installation) {
+    final override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
         val event = GsonFactory.createSnakeCase()
             .fromJson(jacksonObjectMapper().writeValueAsString(slackEvent.event), clazz.java)
 
         if (supports(event)) {
-            onReceiveEvent(event, headers, installation)
+            onReceiveEvent(event, headers, workspace)
         }
     }
 
-    abstract fun onReceiveEvent(event: T, headers: HttpHeaders, installation: Installation)
+    abstract fun onReceiveEvent(event: T, headers: HttpHeaders, workspace: SlackWorkspace)
 
     final override fun supportsEvent(slackEvent: SlackEvent): Boolean {
         return slackEvent.event["type"] == clazz.staticProperties.first { it.name == "TYPE_NAME" }.get() as String

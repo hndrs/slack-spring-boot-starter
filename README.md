@@ -83,7 +83,7 @@ Register any of these interfaces from `io.hndrs.slack.broker.credentials` as a S
 | `OAuthCredentialsProvider` | The installation endpoint calls `credentials()` for an `OAuthCredentials(clientId, clientSecret)` when enabled. |
 | `SlackTokenProvider` | Commands, events and interactive callbacks use `resolve(teamId)` for the workspace bot token. |
 
-A token lambda creates an `Installation` with only the workspace ID and bot credentials. Override `resolveInstallation(teamId)` to provide metadata in the same lookup. Dispatch rejects blank tokens and mismatched workspace IDs.
+A token lambda creates a `ConfiguredWorkspace` with only the workspace ID and bot credentials. Override `resolveWorkspace(teamId)` to provide metadata in the same lookup. Dispatch rejects blank tokens and mismatched workspace IDs.
 
 ## HTTP endpoints
 
@@ -133,11 +133,18 @@ Use a durable `InstallationStore` in production and omit the single-workspace to
 
 ## Workspace installations
 
-`Team(id, name)` identifies a Slack workspace. Use it in an annotated handler when you only need workspace identity. Request `MethodsClient` to make Slack calls without handling tokens. Interface handlers receive the current `Installation` and can use the `io.hndrs.slack.broker.util.methods` extension on the SDK's `Slack` bean.
+`Team(id, name)` identifies a Slack workspace. Use it in an annotated handler when you only need workspace identity. Request `MethodsClient` to make Slack calls without handling tokens. Command, event and interaction interfaces receive the current `SlackWorkspace` and can use the `io.hndrs.slack.broker.util.methods` extension on the SDK's `Slack` bean.
 
-`Installation` holds the team, app ID, bot user ID, installing Slack user ID, installation time, granted scopes and `BotCredentials`. Metadata can be absent for older records or static tokens. An empty scope set means no grants were recorded. Treat installations as sensitive. The starter stores refresh tokens and expiration times when Slack supplies them but does not refresh tokens automatically.
+Both forms of `SlackWorkspace` expose `team` and `credentials`.
 
-Register an `io.hndrs.slack.broker.store.installation.InstallationStore` bean to provide durable storage. Each store serves one Slack app. Implement `findByTeamId` (return null when missing), `save` (replace the entire grant on reinstall) and `deleteByTeamId`. Store customer associations in your application using `installation.team.id`.
+- `Installation` represents an OAuth grant. It requires the app ID, bot user ID, installing Slack user ID, installation time and granted scopes. A callback missing a required ID fails before replacing the previous grant.
+- `ConfiguredWorkspace` represents a configured token or a legacy record without complete OAuth metadata.
+
+Annotated methods that request `Installation` only match OAuth workspaces. For configured tokens, the dispatcher skips these methods before checking for an unknown command. Use `SlackWorkspace` to support both modes.
+
+Treat workspace credentials as sensitive. The starter stores refresh tokens and expiration times when Slack supplies them but does not refresh tokens automatically.
+
+Register an `io.hndrs.slack.broker.store.installation.InstallationStore` bean to provide durable storage. Each store serves one Slack app. Implement `findByTeamId` (return a `SlackWorkspace` or null when missing), `save` (accept an `Installation` and replace the entire grant on reinstall) and `deleteByTeamId`. Store customer associations in your application using `workspace.team.id`.
 
 The default store is in memory. For local development, set `slack.store.installation.type=file` to use `~/.slack/team-store.json`. This file accepts older workspace records and stores both access and refresh tokens in plaintext.
 
@@ -151,7 +158,7 @@ The default store is in memory. For local development, set `slack.store.installa
 | Modal close | `/interactive-components` | `@SlackViewClosed("feedback")` | `ViewClosedReceiver` |
 | Modal submission | `/interactive-components` | `@SlackViewSubmission("feedback")` | `ViewSubmissionReceiver` |
 
-Use public instance methods on Spring singleton beans. Lazy annotated beans are resolved on the first matching request. For lazy factory methods, declare the handler type as the return type so Spring can discover its annotations. Methods return Kotlin `Unit` or Java `void`. Parameters may include the matching payload, `Team`, `Installation`, `HttpHeaders` and `MethodsClient` in any order. The event annotation and the event payload share a simple name. Use an import alias or qualify one of them.
+Use public instance methods on Spring singleton beans. Lazy annotated beans are resolved on the first matching request. For lazy factory methods, declare the handler type as the return type so Spring can discover its annotations. Methods return Kotlin `Unit` or Java `void`. Parameters may include the matching payload, `Team`, `SlackWorkspace`, `Installation`, `HttpHeaders` and `MethodsClient` in any order. The event annotation and the event payload share a simple name. Use an import alias or qualify one of them.
 
 For custom matching, implement an interface instead.
 
@@ -161,8 +168,8 @@ class HelpCommand : CommandHandler {
     override fun supportsCommand(slashCommand: SlashCommand) =
         slashCommand.command == "/demo" && slashCommand.text == "help"
 
-    override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
-        // Enqueue work for installation.team.id.
+    override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, workspace: SlackWorkspace) {
+        // Enqueue work for workspace.team.id.
     }
 }
 ```
@@ -213,10 +220,10 @@ Inject `io.hndrs.slack.webhook.SlackWebhooks` and call `send("alerts", "Deployme
 
 - If you relied on automatic user downloads, enable [workspace user synchronization](#workspace-user-synchronization) explicitly.
 - Replace custom `CredentialsProvider` implementations with the [individual providers](#credential-providers). In `~/.slack/credentials`, rename the old `slack_app_*` entries to the `slack.application.*` keys above. Spring application settings and environment variables now override the local file.
-- Replace `SlackClient` and `SpringSlackClient` with the SDK's `Slack` bean and the `slack.methods(installation)` extension. Replace custom message models with SDK models.
+- Replace `SlackClient` and `SpringSlackClient` with the SDK's `Slack` bean and the `slack.methods(workspace)` extension. Replace custom message models with SDK models.
 - Move `SlashCommandReceiver.onReceiveSlashCommand` to `CommandHandler.onSlashCommand` and change the parameter from `SlackCommand` to `SlashCommand`. Replace `EventReceiver` with `EventHandler` and split interactive receivers by payload type.
 - Check Slack's request URLs against the table above. Move `slack.command-endpoint.*` to `slack.commands.*` and `slack.installation-endpoint.*` to `slack.oauth.*`. Enable [managed OAuth](#add-to-slack) with `slack.oauth.enabled=true` and `slack.oauth.scopes`. To keep an existing callback registration at `/installation`, set `slack.oauth.path=/installation`. Link to the install route instead of generating state in application code.
-- Replace `TeamStore` with [`InstallationStore`](#workspace-installations) and rename `slack.store.team.type` to `slack.store.installation.type`. Change interface handler parameters from `Team` to `Installation`, including `InstallationHandler.onInstallation`. Read workspace identity from `installation.team.id` and `installation.team.name`.
+- Replace `TeamStore` with [`InstallationStore`](#workspace-installations) and rename `slack.store.team.type` to `slack.store.installation.type`. Change command, event and interaction handler parameters from `Team` to `SlackWorkspace`. Read workspace identity from `workspace.team.id` and `workspace.team.name`. The post-installation hook `InstallationHandler.onInstallation` receives an `Installation`.
 - Use the Boot 4 dependency platform and Jackson 3. Applications using Actuator must add it explicitly.
 
 See the [changelog](CHANGELOG.md) for historical releases.

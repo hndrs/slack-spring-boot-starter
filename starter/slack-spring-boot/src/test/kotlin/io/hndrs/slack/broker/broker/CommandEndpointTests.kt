@@ -8,6 +8,7 @@ import io.hndrs.slack.broker.command.UnknownCommandHandler
 import io.hndrs.slack.broker.credentials.InstallationTokenProvider
 import io.hndrs.slack.broker.extensions.sample
 import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.installation.SlackWorkspace
 import io.hndrs.slack.broker.sample
 import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.mockk.every
@@ -36,7 +37,7 @@ class CommandEndpointTests {
     }
 
     class ShouldThrowHandler : CommandHandler {
-        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
+        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, workspace: SlackWorkspace) {
             error("Simulated error")
         }
 
@@ -114,7 +115,7 @@ class CommandEndpointTests {
             return 1
         }
 
-        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
+        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, workspace: SlackWorkspace) {
             currentOrder = current.getAndIncrement()
         }
     }
@@ -125,7 +126,7 @@ class CommandEndpointTests {
             return 2
         }
 
-        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
+        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, workspace: SlackWorkspace) {
             currentOrder = current.getAndIncrement()
         }
     }
@@ -136,7 +137,7 @@ class CommandEndpointTests {
             return 3
         }
 
-        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
+        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, workspace: SlackWorkspace) {
             currentOrder = current.getAndIncrement()
         }
     }
@@ -145,7 +146,7 @@ class CommandEndpointTests {
 
         var executed: Boolean = false
 
-        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
+        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, workspace: SlackWorkspace) {
             executed = true
         }
     }
@@ -154,7 +155,7 @@ class CommandEndpointTests {
 
         var executed: Boolean = false
 
-        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
+        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, workspace: SlackWorkspace) {
             executed = true
             error("Failing Test Case")
         }
@@ -166,7 +167,7 @@ class CommandEndpointTests {
         override fun onUnknownCommand(
             slashCommand: SlashCommand,
             headers: HttpHeaders,
-            installation: Installation,
+            workspace: SlackWorkspace,
         ) {
             executed = true
         }

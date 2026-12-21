@@ -8,6 +8,7 @@ import io.hndrs.slack.broker.command.SlashCommandArgumentResolver
 import io.hndrs.slack.broker.credentials.InstallationTokenProvider
 import io.hndrs.slack.broker.extensions.sample
 import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.installation.SlackWorkspace
 import io.hndrs.slack.broker.sample
 import io.hndrs.slack.broker.security.VerificationException
 import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
@@ -144,7 +145,7 @@ internal class SlackExceptionHandlerTests {
         class ErrorCommand(private val exception: Exception) : CommandHandler {
             override fun shouldThrowException(exception: Exception) = true
 
-            override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
+            override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, workspace: SlackWorkspace) {
                 throw exception
             }
         }

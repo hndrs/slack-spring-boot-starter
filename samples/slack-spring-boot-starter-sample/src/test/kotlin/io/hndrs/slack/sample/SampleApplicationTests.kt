@@ -46,7 +46,7 @@ class SampleApplicationTests {
         """.trimIndent()
         assertEquals(401, post("events", event, signed = false))
         assertEquals(503, post("events", event))
-        teams.save(Installation(Team("retry", null), BotCredentials("token")))
+        teams.save(Installation(Team("retry", null), BotCredentials("token"), "A1", "B1", "U1", Instant.EPOCH, emptySet()))
         assertEquals(503, post("events", event))
         repeat(2) { assertEquals(200, post("events", event)) }
         assertEquals(2, handlers.attempts.get())
@@ -71,7 +71,7 @@ class SampleApplicationTests {
 
     @Test
     fun signedRequestsReachOnlyMatchingHandlers() {
-        teams.save(Installation(Team("T", null), BotCredentials("token")))
+        teams.save(Installation(Team("T", null), BotCredentials("token"), "A1", "B1", "U1", Instant.EPOCH, emptySet()))
         val command = "token=t&team_id=T&team_domain=d&channel_id=C&channel_name=c&user_id=U&user_name=u" +
             "&command=%2Fprobe&text=a%2Ab+%2B&response_url=url&trigger_id=i&api_app_id=A"
         assertEquals(200, post("commands", command))

@@ -2,7 +2,9 @@ package io.hndrs.slack.broker.store.installation
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import io.hndrs.slack.broker.credentials.BotCredentials
+import io.hndrs.slack.broker.installation.ConfiguredWorkspace
 import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.installation.SlackWorkspace
 import io.hndrs.slack.broker.store.team.Team
 import java.io.File
 import java.nio.file.Files
@@ -37,8 +39,8 @@ class FileInstallationStore(
         }
     }
 
-    override fun findByTeamId(teamId: String): Installation? = synchronized(lock) {
-        load()[teamId]?.installation()
+    override fun findByTeamId(teamId: String): SlackWorkspace? = synchronized(lock) {
+        load()[teamId]?.workspace()
     }
 
     override fun save(installation: Installation) = synchronized(lock) {
@@ -68,10 +70,15 @@ class FileInstallationStore(
         val installedAt: Instant? = null,
         val scopes: Set<String> = emptySet(),
     ) {
-        fun installation() = Installation(
-            Team(teamId, teamName), BotCredentials(accessToken, refreshToken, expiresAt),
-            appId, botUserId, installedBy, installedAt, scopes,
-        )
+        fun workspace(): SlackWorkspace {
+            val team = Team(teamId, teamName)
+            val credentials = BotCredentials(accessToken, refreshToken, expiresAt)
+            return when {
+                appId == null || botUserId == null -> ConfiguredWorkspace(team, credentials)
+                installedBy == null || installedAt == null -> ConfiguredWorkspace(team, credentials)
+                else -> Installation(team, credentials, appId, botUserId, installedBy, installedAt, scopes)
+            }
+        }
     }
 
     private companion object {

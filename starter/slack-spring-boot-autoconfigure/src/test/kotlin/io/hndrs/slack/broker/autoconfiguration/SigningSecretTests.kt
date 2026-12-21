@@ -11,6 +11,7 @@ import io.hndrs.slack.broker.installation.InstallationEndpoint
 import io.hndrs.slack.broker.store.event.InMemoryEventStore
 import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.hndrs.slack.broker.store.team.Team
+import java.time.Instant
 import java.util.function.Supplier
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -119,9 +120,9 @@ class SigningSecretTests {
         context.withPropertyValues("slack.application.signing-secret=signed").run {
             val store = it.getBean(InMemoryInstallationStore::class.java)
             val tokens = it.getBean(SlackTokenProvider::class.java)
-            val installation = Installation(Team("T", "workspace"), BotCredentials("old"))
+            val installation = Installation(Team("T", "workspace"), BotCredentials("old"), "A1", "B1", "U1", Instant.EPOCH, emptySet())
             store.save(installation)
-            assertEquals(installation, tokens.resolveInstallation("T"))
+            assertEquals(installation, tokens.resolveWorkspace("T"))
             store.save(installation.copy(credentials = BotCredentials("rotated")))
             assertEquals("rotated", tokens.resolve("T"))
         }
