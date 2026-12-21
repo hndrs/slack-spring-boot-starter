@@ -7,6 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 data class EventEndpointProperties(
     val enabled: Boolean = true,
     val path: String = "/events",
+    val ignoreSelf: Boolean = true,
 )
 
 @ConfigurationProperties("slack.interactivity")

@@ -8,6 +8,7 @@ import io.hndrs.slack.broker.event.EventHandler
 import io.hndrs.slack.broker.event.EventRequest
 import io.hndrs.slack.broker.event.SlackChallenge
 import io.hndrs.slack.broker.event.SlackEvent
+import io.hndrs.slack.broker.event.isSelfMessage
 import io.hndrs.slack.broker.installation.SlackWorkspace
 import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.installation.resolveChecked
@@ -39,6 +40,7 @@ class EventEndpoint(
     private val eventStore: EventStore,
     private val interceptors: List<SlackInterceptor> = emptyList(),
     private val observations: SlackObservations = SlackObservations(),
+    private val ignoreSelf: Boolean = true,
 ) {
 
     /**
@@ -61,8 +63,11 @@ class EventEndpoint(
                     var delivered = false
                     eventStore.process(event) {
                         delivered = true
-                        invoke(event, headers, resolver.resolveChecked(event.teamId)) {
-                            request.outcome = "unmatched"
+                        val workspace = resolver.resolveChecked(event.teamId)
+                        if (ignoreSelf && event.isSelfMessage(workspace)) {
+                            request.outcome = "declined"
+                        } else {
+                            invoke(event, headers, workspace) { request.outcome = "unmatched" }
                         }
                     }
                     if (!delivered) request.outcome = "duplicate"
@@ -86,7 +91,7 @@ class EventEndpoint(
         interceptors.intercept(SlackContext(workspace.team.id, event, headers)) {
             handlers.dispatch(
                 workspace, observations, "event",
-                supports = { it.supportsEvent(event) },
+                supports = { it.supportsEvent(event, workspace) },
                 order = EventHandler::order,
                 propagate = EventHandler::shouldThrowException,
                 onNoMatch = onNoMatch,

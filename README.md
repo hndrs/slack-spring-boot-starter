@@ -223,6 +223,91 @@ Requests are verified against the raw body before decoding. Avoid filters that c
 
 A retry runs the entire event again. Make side effects idempotent by event ID. Interface handlers can return `false` from `shouldThrowException` to acknowledge a best-effort failure and continue. Async failures after dispatch require application-level retries. Custom stores inherit a single-instance, serialized implementation of `EventStore.process`. For multiple replicas, override it with atomic claims in shared storage, release on failure and record completion on success.
 
+### Handler filters and typed events
+
+Use `@SlackEvent` without a name to infer the mapping from a concrete Slack SDK event parameter. Use an explicit name such as `@SlackEvent("message")` if the method only requests a capability or the event envelope. Missing, ambiguous and conflicting event types fail at startup.
+
+A mapped method can request a concrete Slack SDK event, the full event envelope, or both. For example, `MessageEvent` provides typed fields such as `channelType`. Request `io.hndrs.slack.broker.event.SlackEvent` for the event ID, workspace ID and original event map. The SDK event's `TYPE_NAME` must match the mapping. Models with a `SUBTYPE_NAME`, such as `MessageChangedEvent`, only match that subtype.
+
+The built-in filters in `io.hndrs.slack.broker.annotation` work directly on handler methods or together on a custom annotation.
+
+```kotlin
+@DirectMessage
+@IgnoreBots
+@TopLevel
+annotation class IncomingDM
+
+@Component
+class Inbox {
+    @SlackEvent
+    @IncomingDM
+    @Matches("(?i)help")
+    fun help(message: MessageEvent, reply: Reply) {
+        reply("Hi <@${message.user}>! Try /feedback.")
+    }
+}
+```
+
+| Filter | Matches |
+| --- | --- |
+| `@DirectMessage`, `@GroupMessage` | One-to-one or group DMs (`im` or `mpim`) |
+| `@PublicChannel`, `@PrivateChannel` | Public or private channels (`channel` or `group`) |
+| `@InThread`, `@TopLevel` | Thread replies or top-level messages. A parent with its own timestamp as `thread_ts` is top-level. |
+| `@IgnoreBots` | Excludes identifiable bot messages, including this app |
+| `@IgnoreSelf` | Excludes this app even when global self-message protection is disabled |
+| `@DirectMention` | Text starts with a mention of this workspace's bot, allowing leading whitespace |
+| `@Matches("staging\|production")` | Full regex match against message text or slash command arguments |
+| `@FromMessage` | Block actions from messages, including ephemeral posts |
+| `@FromModal`, `@FromModal("deploy")` | Block actions from any modal or only the specified modal callback ID |
+
+Message filters apply to `message` and `app_mention` events. Conversation filters require Slack's `channel_type`. Direct mentions require a known bot user ID from the installation or the event's bot authorizations. Edited messages use the nested message for sender, thread and text checks. A filter can match an edit as well as a new post.
+
+Use surface filters to reuse an action ID in different places. An ephemeral action can match `@FromMessage`, but handlers requesting a `SlackMessage` still require a non-ephemeral message with a channel and timestamp.
+
+```kotlin
+@SlackAction("approve")
+@FromMessage
+fun approvePost(message: SlackMessage) {
+    message.update("Approved")
+}
+
+@SlackAction("approve")
+@FromModal("deploy")
+fun approveDeployment(action: BlockActionPayload) {
+    // Handle the approval inside the deployment modal.
+}
+```
+
+Incompatible surfaces, conflicting filters and invalid regexes fail at startup.
+
+### Custom predicates
+
+Implement `io.hndrs.slack.broker.filter.SlackPredicate<T>` as a Spring bean. Apply `@SlackFilter(MyPredicate::class)` to a method or combine it with built-in filters on a custom annotation. Use `SlashCommand`, `BlockActionPayload`, `ViewSubmissionPayload` or `ViewClosedPayload` as the predicate input for the corresponding mappings. Predicates can inject application services such as a workspace settings repository.
+
+To reuse a rule across commands, events, actions and views, declare a `SlackPredicate<SlackWorkspace>`. It receives the workspace already resolved for the delivery, including both configured tokens and OAuth installations. Here the application supplies its own feature settings.
+
+```kotlin
+@Component
+class ReportsEnabled(private val settings: WorkspaceSettings) : SlackPredicate<SlackWorkspace> {
+    override fun matches(payload: SlackWorkspace) = settings.reportsEnabled(payload.team.id)
+}
+
+@SlackFilter(ReportsEnabled::class)
+annotation class WithReports
+```
+
+Apply `@WithReports` to any mapped method. Payload matching runs before workspace predicates so unrelated handlers skip the settings lookup. This order also applies to interface handlers implementing `WorkspaceMatcher`.
+
+All filters must match. Evaluation stops at the first rejection, before resolving handler arguments. A rejected handler is skipped and other matching handlers can run. If no command handler matches, the configured unknown-command handler runs. Enable debug logging for `io.hndrs.slack.broker.autoconfiguration.HandlerFilters` to see which predicate declined a handler. Missing beans and incompatible predicate types fail at startup.
+
+### Self-message protection
+
+By default the events endpoint acknowledges and skips `message` and `app_mention` events attributed to this app, including edits to its own messages. This applies to annotated and interface handlers. Skipped events count as delivered for deduplication and have the observation outcome `declined`.
+
+The endpoint checks the sender's app ID or bot profile and the installation's bot user ID. With a configured token, it can also match a bot user from the event's same-team authorizations. Other bots and senders without enough identity information still pass through. The check makes no Slack API call.
+
+Set `slack.events.ignore-self=false` to receive your own messages. Guard replies against loops when opting in.
+
 ### Handler capabilities
 
 Annotated methods can declare the operations they need from `io.hndrs.slack.broker.capability`. The starter binds them to the current delivery. They share the handler's authenticated `MethodsClient`.
@@ -234,7 +319,7 @@ Annotated methods can declare the operations they need from `io.hndrs.slack.brok
 | `@SlackViewSubmission` | `UpdateModal` |
 | `@SlackEvent("app_mention")`, `@SlackEvent("message")` | `Reply`, `Ephemeral` |
 
-`Reply` posts a new channel message with `chat.postMessage`. `Ephemeral` calls `chat.postEphemeral` for the initiating user in that channel. Both are synchronous Web API calls, separate from the HTTP acknowledgement. For response URLs or custom delivery options, use the SDK or [webhooks](#webhooks-only). Filter bot-generated messages in message event handlers to avoid reply loops.
+`Reply` posts a new channel message with `chat.postMessage`. `Ephemeral` calls `chat.postEphemeral` for the initiating user in that channel. Both are synchronous Web API calls, separate from the HTTP acknowledgement. For response URLs or custom delivery options, use the SDK or [webhooks](#webhooks-only). Use a predicate to exclude messages from other bots when needed.
 
 ```kotlin
 @SlackCommand("/preview")

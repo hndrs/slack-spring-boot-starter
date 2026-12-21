@@ -7,6 +7,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Filter annotated handlers by conversation type, thread, sender, leading mention, text pattern or action surface. Combine built-in filters on custom annotations.
+- Compose Spring-managed payload and workspace predicates with `@SlackFilter`. Payload matching now precedes workspace matching. Infer `@SlackEvent` mappings from typed Slack SDK event parameters.
+- Skip identifiable self-generated messages and app mentions by default. Set `slack.events.ignore-self=false` to receive them.
 - Carry typed data in Slack view metadata and bind it with `@SlackMetadata` on actions, modal submissions and close handlers.
 - Inject `Reply`, `Ephemeral`, `OpenModal` and `UpdateModal` into annotated Slack handlers. `Reply` returns a `SlackMessage` for editing, deleting, reacting and replying in a thread. Inject `SlackMessage` into `@SlackAction` handlers to act on the originating message. Build modals with the official Block Kit DSL or pass an SDK view. `ViewSubmissionReceiver.onViewSubmission` now receives an `UpdateModal` argument.
 - Nest Slack request and handler spans under MVC acknowledgement timing. Trace retries, duplicates and unmatched deliveries, with optional Slack identifiers.

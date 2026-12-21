@@ -4,9 +4,9 @@ package io.hndrs.slack.broker.annotation
 @Target(AnnotationTarget.FUNCTION)
 annotation class SlackCommand(val value: String)
 
-/** Match the inner Events API event type, for example "app_mention". */
+/** Match an explicit Events API type or infer it from a concrete Slack SDK event parameter. */
 @Target(AnnotationTarget.FUNCTION)
-annotation class SlackEvent(val value: String)
+annotation class SlackEvent(val value: String = "")
 
 @Target(AnnotationTarget.FUNCTION)
 annotation class SlackAction(val value: String)

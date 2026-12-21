@@ -44,7 +44,8 @@ open class EventEndpointAutoConfiguration(
         interceptors: List<SlackInterceptor>,
         resolver: SlackWorkspaceResolver,
         eventStore: EventStore,
+        properties: EventEndpointProperties,
     ): EventEndpoint {
-        return EventEndpoint(registry.events, resolver, eventStore, interceptors, observations)
+        return EventEndpoint(registry.events, resolver, eventStore, interceptors, observations, properties.ignoreSelf)
     }
 }

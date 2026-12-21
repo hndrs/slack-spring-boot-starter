@@ -21,6 +21,9 @@ interface EventHandler {
      */
     fun supportsEvent(slackEvent: SlackEvent): Boolean = true
 
+    /** Evaluate event conditions that also need the resolved bot identity. */
+    fun supportsEvent(slackEvent: SlackEvent, workspace: SlackWorkspace): Boolean = supportsEvent(slackEvent)
+
     /**
      * will be executed if [supportsEvent] returned true
      *
