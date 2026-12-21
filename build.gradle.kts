@@ -18,8 +18,12 @@ reporting {
 }
 
 val coverageXml = layout.buildDirectory.file("reports/jacoco/aggregate.xml")
-tasks.named<JacocoReport>("testCodeCoverageReport") {
+val aggregateCoverage = tasks.named<JacocoReport>("testCodeCoverageReport") {
     reports.xml.outputLocation = coverageXml
+}
+
+tasks.named("sonar") {
+    dependsOn(aggregateCoverage)
 }
 
 sonar {
