@@ -1,0 +1,27 @@
+[versions]
+kotlin = "2.4.21"
+spring-boot = "4.2.1"
+slack = "1.61.0"
+kotest = "6.3.0"
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+spring-kotlin = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
+sonar = { id = "org.sonarqube", version = "7.6.0.18749" }
+
+[libraries]
+kotlin-gradle = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+dokka-gradle = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version = "2.3.1" }
+detekt-gradle = { module = "dev.detekt:detekt-gradle-plugin", version = "2.0.0-alpha.8" }
+publishing-gradle = { module = "com.vanniktech:gradle-maven-publish-plugin", version = "0.37.0" }
+
+spring-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-processor = { module = "org.springframework.boot:spring-boot-configuration-processor", version.ref = "spring-boot" }
+slack-client = { module = "com.slack.api:slack-api-client", version.ref = "slack" }
+slack-kotlin = { module = "com.slack.api:slack-api-client-kotlin-extension", version.ref = "slack" }
+commons-io = { module = "commons-io:commons-io", version = "2.21.0" }
+commons-codec = { module = "commons-codec:commons-codec", version = "1.21.0" }
+kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
+kotest-runner = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
+mockk = { module = "io.mockk:mockk", version = "1.14.13" }

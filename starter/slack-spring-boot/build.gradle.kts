@@ -1,13 +1,19 @@
+plugins {
+    id("hndrs.library")
+}
+
+description = "Slack event, command and interaction handling for Spring Boot"
+
 dependencies {
-    api("com.slack.api:slack-api-client:1.61.0")
-    api("com.slack.api:slack-api-client-kotlin-extension:1.61.0")
+    api(libs.slack.client)
+    api(libs.slack.kotlin)
 
     compileOnly("org.springframework.boot:spring-boot-starter-logging")
     compileOnly("org.springframework.boot:spring-boot-starter-webmvc")
     api("io.micrometer:micrometer-observation")
 
-    implementation("commons-codec:commons-codec:1.21.0")
-    implementation("commons-io:commons-io:2.21.0")
+    implementation(libs.commons.codec)
+    implementation(libs.commons.io)
 
     implementation("tools.jackson.module:jackson-module-kotlin")
 
@@ -20,6 +26,5 @@ dependencies {
         exclude(group = "org.junit.vintage", module = "junit-vintage-engine")
         exclude(module = "junit")
         exclude(module = "mockito-core")
-
     }
 }

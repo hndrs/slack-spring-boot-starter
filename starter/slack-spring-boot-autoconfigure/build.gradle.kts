@@ -1,4 +1,9 @@
-plugins { kotlin("kapt") }
+plugins {
+    id("hndrs.library")
+    kotlin("kapt")
+}
+
+description = "Spring Boot auto-configuration for Slack applications"
 
 dependencies {
     api(project(":slack-spring-boot"))
@@ -6,8 +11,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-autoconfigure")
-    kapt("org.springframework.boot:spring-boot-configuration-processor:${providers.gradleProperty("springBootVersion").get()}")
-
+    kapt(libs.spring.processor)
 
     implementation("org.jetbrains.kotlin:kotlin-stdlib")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
@@ -18,7 +22,5 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-actuator")
     testImplementation("io.micrometer:micrometer-tracing-bridge-otel")
     testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
-    testImplementation("io.kotest:kotest-runner-junit5:6.3.0")
-    testImplementation("commons-io:commons-io:2.21.0")
-
+    testImplementation(libs.commons.io)
 }
