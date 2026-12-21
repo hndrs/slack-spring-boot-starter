@@ -25,10 +25,10 @@ class InstallationEndpointTests {
     @Test
     fun stateIsSessionBoundAndSingleUse() {
         val state = InstallationState.issue(session)
-        Assertions.assertFalse(InstallationState.consume(MockHttpSession(), state))
-        Assertions.assertFalse(InstallationState.consume(session, "invalid"))
-        Assertions.assertTrue(InstallationState.consume(session, state))
-        Assertions.assertFalse(InstallationState.consume(session, state))
+        Assertions.assertNull(InstallationState.consume(MockHttpSession(), state))
+        Assertions.assertNull(InstallationState.consume(session, "invalid"))
+        Assertions.assertNotNull(InstallationState.consume(session, state))
+        Assertions.assertNull(InstallationState.consume(session, state))
     }
 
 
@@ -98,20 +98,20 @@ class InstallationEndpointTests {
         Assertions.assertFalse(errorReceiver.executed)
     }
 
-    class SuccessHandler : InstallationHandler {
+    class SuccessHandler : InstallationHandler<Unit> {
 
         var executed: Boolean = false
 
-        override fun onInstallation(installation: Installation) {
+        override fun onInstallation(installation: Installation, context: Unit) {
             executed = true
         }
     }
 
-    class ErrorHandler : InstallationHandler {
+    class ErrorHandler : InstallationHandler<Unit> {
 
         var executed: Boolean = false
 
-        override fun onInstallation(installation: Installation) {
+        override fun onInstallation(installation: Installation, context: Unit) {
             executed = true
             error("Failure Test")
         }

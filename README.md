@@ -140,6 +140,40 @@ Optionally set `slack.oauth.success-redirect-url` and `slack.oauth.error-redirec
 
 Use a durable `InstallationStore` in production and omit the single-workspace token settings. The callback must reach the same HTTP session as the start request. Across replicas, configure session affinity or shared session storage. This flow stores workspace bot tokens only. Enterprise-wide installs and automatic token rotation are outside its scope.
 
+### Link a Slack workspace to a project
+
+Link your button to `/slack/install?projectId=123`. An optional `InstallationContextProvider<T>` receives the initiating servlet request. Use your application's authorization service to verify the current user can connect that project before returning a context.
+
+```kotlin
+data class ProjectContext(val projectId: Long)
+
+@Bean
+fun projectContext(projects: ProjectService) =
+    InstallationContextProvider<ProjectContext> { request ->
+        val id = requireNotNull(request.getParameter("projectId")).toLong()
+        projects.requireInstallationPermission(id)
+        ProjectContext(id)
+    }
+
+@Bean
+fun linkWorkspace(links: WorkspaceLinks) =
+    InstallationHandler<ProjectContext> { installation, context ->
+        links.link(context.projectId, installation.team.id)
+    }
+
+@Bean
+fun auditInstallations(audit: AuditService) =
+    InstallationHandler<Unit> { installation, _ ->
+        audit.recordInstallation(installation.team.id)
+    }
+```
+
+The services in the example belong to your application. Register one provider and as many matching handlers as you need. Spring checks their declared types at startup. `InstallationHandler<Unit>` runs with or without a provider.
+
+Use a small immutable context compatible with your HTTP session store. For example, implement `Serializable` if your store uses Java serialization. The context stays in the session and Slack receives only an opaque state value. Starting another installation in the same session replaces the pending one.
+
+Your application owns the durable association and decides how to handle a workspace already linked to another project. The starter saves the grant before invoking handlers, so a failed link does not roll back the grant.
+
 ## Workspace installations
 
 `Team(id, name)` identifies a Slack workspace. Use it in an annotated handler when you only need workspace identity. Request `MethodsClient` to make Slack calls without handling tokens. Command, event and interaction interfaces receive the current `SlackWorkspace` and can use the `io.hndrs.slack.broker.util.methods` extension on the SDK's `Slack` bean.
@@ -232,7 +266,7 @@ Inject `io.hndrs.slack.webhook.SlackWebhooks` and call `send("alerts", "Deployme
 - Replace `SlackClient` and `SpringSlackClient` with the SDK's `Slack` bean and the `slack.methods(workspace)` extension. Replace custom message models with SDK models.
 - Move `SlashCommandReceiver.onReceiveSlashCommand` to `CommandHandler.onSlashCommand` and change the parameter from `SlackCommand` to `SlashCommand`. Replace `EventReceiver` with `EventHandler` and split interactive receivers by payload type.
 - Check Slack's request URLs against the table above. Move `slack.command-endpoint.*` to `slack.commands.*` and `slack.installation-endpoint.*` to `slack.oauth.*`. Enable [managed OAuth](#add-to-slack) with `slack.oauth.enabled=true` and `slack.oauth.scopes`. To keep an existing callback registration at `/installation`, set `slack.oauth.path=/installation`. Link to the install route instead of generating state in application code.
-- Replace `TeamStore` with [`InstallationStore`](#workspace-installations) and rename `slack.store.team.type` to `slack.store.installation.type`. Change command, event and interaction handler parameters from `Team` to `SlackWorkspace`. Read workspace identity from `workspace.team.id` and `workspace.team.name`. The post-installation hook `InstallationHandler.onInstallation` receives an `Installation`.
+- Replace `TeamStore` with [`InstallationStore`](#workspace-installations) and rename `slack.store.team.type` to `slack.store.installation.type`. Change command, event and interaction handler parameters from `Team` to `SlackWorkspace`. Read workspace identity from `workspace.team.id` and `workspace.team.name`. Use `InstallationHandler<Unit> { installation, _ -> ... }` for a simple post-installation hook or [provide a typed context](#link-a-slack-workspace-to-a-project).
 - Use the Boot 4 dependency platform and Jackson 3. Applications using Actuator must add it explicitly.
 
 See the [changelog](CHANGELOG.md) for historical releases.

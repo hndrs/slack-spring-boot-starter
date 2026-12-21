@@ -34,7 +34,7 @@ class UserInstallationHandlerTest {
     fun handlesSparseProfilesAndDeletedAccountsAcrossPages() {
         val requests = mutableListOf<UsersListRequest>()
         every { methods.usersList(capture(requests)) } returnsMany listOf(page("one", "next"), page("two", " ", true))
-        handler.onInstallation(installation)
+        handler.onInstallation(installation, Unit)
         assertEquals(listOf(null, "next"), requests.map { it.cursor })
         assertEquals(listOf("one"), store.findByTeam(installation.team.id).map { it.id })
         assertEquals(2, store.findByTeam(installation.team.id, includeDeleted = true).size)
@@ -44,7 +44,7 @@ class UserInstallationHandlerTest {
     fun failedOrRepeatedPagesLeaveTheStoreUntouched() {
         for (last in listOf(UsersListResponse(), page("two", "next"))) {
             every { methods.usersList(any<UsersListRequest>()) } returnsMany listOf(page("one", "next"), last)
-            assertThrows(IllegalStateException::class.java) { handler.onInstallation(installation) }
+            assertThrows(IllegalStateException::class.java) { handler.onInstallation(installation, Unit) }
             assertTrue(store.findByTeam(installation.team.id, includeDeleted = true).isEmpty())
         }
     }

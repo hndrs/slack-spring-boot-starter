@@ -9,13 +9,13 @@ import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-class SlackLoggingInterceptor : SlackInterceptor, InstallationHandler {
+class SlackLoggingInterceptor : SlackInterceptor, InstallationHandler<Unit> {
     override fun preHandle(context: SlackContext): Boolean {
         LOG.info("Received Slack payload {}", context.payload.javaClass.simpleName)
         return true
     }
 
-    override fun onInstallation(installation: Installation) {
+    override fun onInstallation(installation: Installation, context: Unit) {
         LOG.info("Received Slack installation")
     }
 
