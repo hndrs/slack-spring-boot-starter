@@ -7,7 +7,6 @@ import io.hndrs.slack.broker.WorkspaceMatcher
 import io.hndrs.slack.broker.annotation.SlackAction
 import io.hndrs.slack.broker.annotation.SlackCommand
 import io.hndrs.slack.broker.annotation.SlackEvent as EventMapping
-import io.hndrs.slack.broker.annotation.SlackMetadata
 import io.hndrs.slack.broker.annotation.SlackViewClosed
 import io.hndrs.slack.broker.annotation.SlackViewSubmission
 import io.hndrs.slack.broker.capability.Ephemeral
@@ -25,13 +24,11 @@ import io.hndrs.slack.broker.interactive.BlockActionPayload
 import io.hndrs.slack.broker.interactive.BlockActionReceiver
 import io.hndrs.slack.broker.interactive.views.ViewClosedPayload
 import io.hndrs.slack.broker.interactive.views.ViewClosedReceiver
-import io.hndrs.slack.broker.interactive.views.ViewMetadata
 import io.hndrs.slack.broker.interactive.views.ViewSubmissionPayload
 import io.hndrs.slack.broker.interactive.views.ViewSubmissionReceiver
 import io.hndrs.slack.broker.store.team.Team
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
-import java.lang.reflect.Parameter
 import org.springframework.aop.support.AopUtils
 import org.springframework.beans.factory.SmartInitializingSingleton
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory
@@ -82,12 +79,7 @@ class SlackHandlerRegistry(
     private fun <T : Any> handlers(type: Class<T>): List<T> =
         beans.getBeanProvider(type).orderedStream().toList()
 
-    private fun validate(method: Method, payload: Class<*>, mapping: Annotation) {
-        val metadata = method.parameters.filter { it.isAnnotationPresent(SlackMetadata::class.java) }
-        require(metadata.isEmpty() || (metadata.size == 1 &&
-            (mapping is SlackAction || mapping is SlackViewSubmission || mapping is SlackViewClosed))) {
-            "@SlackMetadata requires one parameter on a view action, submission or close handler: $method"
-        }
+    private fun validate(method: Method, payload: Class<*>, mapping: Annotation, inputs: HandlerInputs) {
         if (mapping is SlackViewSubmission && UpdateModal::class.java in method.parameterTypes) {
             require(!AnnotatedElementUtils.hasAnnotation(method, Async::class.java) &&
                 !AnnotatedElementUtils.hasAnnotation(method.declaringClass, Async::class.java)) {
@@ -99,25 +91,23 @@ class SlackHandlerRegistry(
             MethodsClient::class.java, HttpHeaders::class.java,
         ) + HandlerCapabilities.supported(mapping)
         require(Modifier.isPublic(method.modifiers) && !Modifier.isStatic(method.modifiers) &&
-            method.returnType == Void.TYPE && method.parameters.all {
-                it in metadata || it.type in allowed || (mapping is EventMapping && Event::class.java.isAssignableFrom(it.type))
+            method.returnType == Void.TYPE && inputs.unbound.all {
+                it.type in allowed || (mapping is EventMapping && Event::class.java.isAssignableFrom(it.type))
             }) {
             "Slack handler $method must be a public instance method returning Unit/void with arguments from $allowed"
         }
     }
 
     private fun arguments(
-        parameters: Array<Parameter>,
+        inputs: HandlerInputs,
         workspace: SlackWorkspace,
         headers: HttpHeaders,
         value: Any,
         submissionUpdate: UpdateModal?,
     ): List<Any> {
         val capabilities = HandlerCapabilities(value) { slack.methods(workspace.credentials.accessToken) }
-        return parameters.map { parameter ->
-            if (parameter.isAnnotationPresent(SlackMetadata::class.java)) {
-                return@map ViewMetadata.decode(viewMetadata(value), parameter.parameterizedType)
-            }
+        return inputs.parameters.map { parameter ->
+            inputs.decode(parameter, value)?.let { return@map it }
             if (Event::class.java.isAssignableFrom(parameter.type)) {
                 return@map HandlerFilters.decode(value as SlackEvent, parameter.type)
             }
@@ -134,13 +124,6 @@ class SlackHandlerRegistry(
                 else -> value
             }
         }
-    }
-
-    private fun viewMetadata(payload: Any) = when (payload) {
-        is BlockActionPayload -> payload.view?.privateMetadata
-        is ViewSubmissionPayload -> payload.view.privateMetadata
-        is ViewClosedPayload -> payload.view.privateMetadata
-        else -> null
     }
 
     private fun traceMapping(mapping: Annotation) = when (mapping) {
@@ -162,12 +145,10 @@ class SlackHandlerRegistry(
     private fun register(name: String, method: Method) {
         val mapping = resolveMapping(method)
         val payload = mappings.getValue(mapping.annotationClass)
-        validate(method, payload, mapping)
-        val filters = HandlerFilters(method, payload, (mapping as? EventMapping)?.value, beans)
-        val parameters = method.parameters
-        val requiresGrant = parameters.any {
-            it.type == Installation::class.java && !it.isAnnotationPresent(SlackMetadata::class.java)
-        }
+        val inputs = HandlerInputs(method, mapping)
+        validate(method, payload, mapping, inputs)
+        val filters = HandlerFilters(method, inputs, payload, (mapping as? EventMapping)?.value, beans)
+        val requiresGrant = inputs.unbound.any { it.type == Installation::class.java }
         abstract class MappedHandler : NamedSlackHandler, WorkspaceMatcher {
             override val observationName = "$name.${method.name}"
             override fun supportsWorkspace(workspace: SlackWorkspace) =
@@ -182,7 +163,7 @@ class SlackHandlerRegistry(
         }
         val priority = method.getAnnotation(Order::class.java)?.value ?: Ordered.HIGHEST_PRECEDENCE
         fun invoke(value: Any, headers: HttpHeaders, workspace: SlackWorkspace, update: UpdateModal? = null) {
-            val args = arguments(parameters, workspace, headers, value, update)
+            val args = arguments(inputs, workspace, headers, value, update)
             val (bean, invocable) = target
             ReflectionUtils.invokeMethod(invocable, bean, *args.toTypedArray())
         }
@@ -209,7 +190,7 @@ class SlackHandlerRegistry(
             }
             is SlackAction -> actions += object : MappedHandler(), BlockActionReceiver, Ordered {
                 override fun getOrder() = priority
-                private val requiresMessage = parameters.any { it.type == SlackMessage::class.java }
+                private val requiresMessage = inputs.unbound.any { it.type == SlackMessage::class.java }
                 override fun supports(payload: BlockActionPayload) =
                     payload.actions.orEmpty().any { it.actionId == mapping.value } &&
                         (!requiresMessage || payload.messageTarget() != null) && filters.matches(payload)

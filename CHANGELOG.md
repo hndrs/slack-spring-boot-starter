@@ -7,6 +7,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Bind the matching action value with `@SlackActionValue` and submitted modal fields with `@SlackForm`. Pass typed values directly to `button { value(project) }` with the Kotlin `value` extension.
 - Filter annotated handlers by conversation type, thread, sender, leading mention, text pattern or action surface. Combine built-in filters on custom annotations.
 - Compose Spring-managed payload and workspace predicates with `@SlackFilter`. Payload matching now precedes workspace matching. Infer `@SlackEvent` mappings from typed Slack SDK event parameters.
 - Skip identifiable self-generated messages and app mentions by default. Set `slack.events.ignore-self=false` to receive them.

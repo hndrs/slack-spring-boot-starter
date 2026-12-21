@@ -136,6 +136,9 @@ data class BlockActionPayload(
         // multi_channels_select
         val initialChannels: List<String>? = null,
         val selectedChannels: List<String>? = null,
+
+        // datetimepicker
+        val selectedDateTime: Long? = null,
     ) {
 
         data class Text(
