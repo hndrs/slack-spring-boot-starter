@@ -7,17 +7,15 @@ import io.hndrs.slack.broker.store.user.UserInstallationHandler
 import io.hndrs.slack.broker.store.user.UserStore
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.EnableConfigurationProperties
-import org.springframework.context.ApplicationContext
 import org.springframework.context.annotation.Bean
 
 /**
  * AutoConfiguration that registers a [UserStore]
  */
-@EnableConfigurationProperties(UserStoreConfigurationProperties::class)
+@EnableConfigurationProperties(UserStoreConfigurationProperties::class, UserSynchronizationProperties::class)
 @AutoConfiguration
 @ConditionalOnBooleanProperty(prefix = "slack", name = ["enabled"], matchIfMissing = true)
 open class UserStoreAutoConfiguration {
@@ -52,17 +50,14 @@ open class UserStoreAutoConfiguration {
         return FileUserStore()
     }
 
-    /**
-     * Registers the [UserInstallationHandler] if a [UserStore]
-     * registered, that downloads the user after an installation
-     */
-    @ConditionalOnBean(UserStore::class)
+    @ConditionalOnProperty(prefix = "slack.users.synchronization", name = ["enabled"], havingValue = "true")
+    @ConditionalOnMissingBean(UserStore::class)
     @Bean
-    open fun userInstallationReceiver(
-        applicationContext: ApplicationContext,
-        slackClient: Slack,
-        userStore: UserStore,
-    ): UserInstallationHandler {
-        return UserInstallationHandler(slackClient, userStore)
-    }
+    open fun synchronizationUserStore(): UserStore = InMemoryUserStore()
+
+    @ConditionalOnProperty(prefix = "slack.users.synchronization", name = ["enabled"], havingValue = "true")
+    @ConditionalOnMissingBean
+    @Bean
+    open fun userInstallationReceiver(slackClient: Slack, userStore: UserStore) =
+        UserInstallationHandler(slackClient, userStore)
 }

@@ -5,10 +5,8 @@ import tools.jackson.module.kotlin.jacksonObjectMapper
 import tools.jackson.module.kotlin.readValue
 import io.hndrs.slack.broker.util.InstantToInt
 import io.hndrs.slack.broker.util.JacksonDataClass
-import org.apache.commons.io.FileUtils
 import org.slf4j.LoggerFactory
 import java.io.File
-import java.nio.charset.Charset
 import java.time.Instant
 
 /**
@@ -43,6 +41,7 @@ class FileUserStore : UserStore {
     /**
      * Operations on the local file
      */
+    @Synchronized
     override fun findById(id: String): User {
         val localUsers: List<LocalUser> = objectMapper.readValue(dataFile())
 
@@ -52,33 +51,22 @@ class FileUserStore : UserStore {
         return userOfLocalUser(localUser)
     }
 
+    @Synchronized
     override fun findByTeam(teamId: String, includeDeleted: Boolean): List<User> {
         val localUsers: List<LocalUser> = objectMapper.readValue(dataFile())
         // filter users by team id
-        return localUsers.filter { it.teamId == teamId && !it.isDeleted }.map { userOfLocalUser(it) }
+        return localUsers.filter { it.teamId == teamId && (includeDeleted || !it.isDeleted) }.map { userOfLocalUser(it) }
     }
 
+    @Synchronized
     override fun put(vararg users: User) {
-        LOG.info("Inserting users")
         val file = dataFile()
-
-        val origin: List<LocalUser> = objectMapper.readValue(file)
-        val localUsers = mutableListOf<LocalUser>()
-        // Build an Object out of the user that is given in via parameter
-        users.forEach { localUsers.add(LocalUser.of(it)) }
-
-        val result = origin.plus(localUsers)
-        FileUtils.write(file, objectMapper.writeValueAsString(result), Charset.forName("UTF-8"))
+        val existing = objectMapper.readValue<List<LocalUser>>(file).associateByTo(linkedMapOf()) { it.id }
+        users.forEach { existing[it.id] = LocalUser.of(it) }
+        objectMapper.writeValue(file, existing.values)
     }
 
-    override fun update(newUser: User) {
-        val origin: List<LocalUser> = objectMapper.readValue(dataFile())
-        val userToRemove = origin.find { it.id == newUser.id }
-        userToRemove?.let {
-            objectMapper.writeValue(dataFile(), origin.minus(it))
-        }
-        put(newUser)
-    }
+    override fun update(newUser: User) = put(newUser)
 
     /**
      * The user-object that is saved to the file

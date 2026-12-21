@@ -14,3 +14,9 @@ data class UserStoreConfigurationProperties(
         const val PREFIX = "slack.store.user"
     }
 }
+
+@ConfigurationProperties("slack.users.synchronization")
+data class UserSynchronizationProperties(
+    /** Fetch workspace users after installation. Requires the users:read scope. */
+    val enabled: Boolean = false,
+)

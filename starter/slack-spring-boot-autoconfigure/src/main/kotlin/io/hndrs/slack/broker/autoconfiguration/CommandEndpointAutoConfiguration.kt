@@ -1,6 +1,7 @@
 package io.hndrs.slack.broker.autoconfiguration
 
 import com.slack.api.Slack
+import io.hndrs.slack.broker.SlackInterceptor
 import io.hndrs.slack.broker.autoconfiguration.credentials.SlackSigningSecret
 import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.command.CommandHandler
@@ -38,10 +39,11 @@ open class CommandEndpointAutoConfiguration(
     @ConditionalOnMissingBean
     open fun commandEndpoint(
         registry: SlackHandlerRegistry,
+        interceptors: List<SlackInterceptor>,
         tokens: SlackTokenProvider,
         unknownCommandHandler: UnknownCommandHandler?,
     ): CommandEndpoint {
-        return CommandEndpoint(registry.commands, tokens, unknownCommandHandler)
+        return CommandEndpoint(registry.commands, tokens, unknownCommandHandler, interceptors)
     }
 
     /**

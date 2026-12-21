@@ -2,7 +2,7 @@ package io.hndrs.slack.broker.autoconfiguration
 
 import com.slack.api.Slack
 import io.hndrs.slack.broker.exception.SlackExceptionHandler
-import io.hndrs.slack.broker.receiver.SL4JLoggingHandler
+import io.hndrs.slack.broker.receiver.SlackLoggingInterceptor
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -42,11 +42,6 @@ open class BaseAutoConfiguration {
         return SlackExceptionHandler()
     }
 
-    /**
-     * Registers a logging receiver that logs all incoming requests
-     * Can be turned off by setting `slack.logging.enabled` to `false`
-     * @return
-     */
     @ConditionalOnProperty(
         prefix = LOGGING_PROPERTY_PREFIX,
         name = ["enabled"],
@@ -55,8 +50,8 @@ open class BaseAutoConfiguration {
     )
     @Bean
     @ConditionalOnMissingBean
-    open fun slackLoggingHandler(): SL4JLoggingHandler {
-        return SL4JLoggingHandler()
+    open fun slackLoggingInterceptor(): SlackLoggingInterceptor {
+        return SlackLoggingInterceptor()
     }
 
     companion object {

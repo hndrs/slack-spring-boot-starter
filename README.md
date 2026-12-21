@@ -106,7 +106,7 @@ slack.events.path=/bot/events
 
 With all three signed endpoints off, MVC can start without a signing secret. Non-web applications can discover handlers without registering controllers. Providing your own bean of the corresponding controller type replaces the default. Use `slack.enabled=false` to disable all Slack auto-configuration, including webhooks and local credential discovery.
 
-Set `slack.commands.unknown-command.enabled=false` to disable the default response to unknown commands. Set `slack.logging.enabled=false` to disable the built-in logging handler.
+Set `slack.commands.unknown-command.enabled=false` to disable the default response to unknown commands. Set `slack.logging.enabled=false` to disable the built-in logging interceptor.
 
 ## Handler contracts
 
@@ -140,6 +140,29 @@ Requests are verified against the raw body before decoding. Avoid filters that c
 
 A retry runs the entire event again. Make side effects idempotent by event ID. Interface handlers can return `false` from `shouldThrowException` to acknowledge a best-effort failure and continue. Async failures after dispatch require application-level retries. Custom stores inherit a single-instance, serialized implementation of `EventStore.process`. For multiple replicas, override it with atomic claims in shared storage, release on failure and record completion on success.
 
+## Interceptors
+
+Register `io.hndrs.slack.broker.SlackInterceptor` beans to apply a policy once per command, event or interaction. The context provides the workspace ID, decoded payload and request headers. Treat payloads and headers as sensitive.
+
+```kotlin
+@Component
+@Order(10)
+class WorkspacePolicy(private val policy: WorkspaceAccess) : SlackInterceptor {
+    override fun preHandle(context: SlackContext): Boolean =
+        policy.allows(context.teamId)
+}
+```
+
+Spring runs interceptors in order after workspace resolution and before matching handlers. Returning `false` acknowledges the delivery and skips the remaining interceptors, handlers and unknown-command fallback. For events this records the ID as completed. Throw an exception for a retryable event failure. Duplicate events and URL verification challenges bypass interceptors.
+
+Each interceptor that returned `true` receives `afterCompletion(context, exception)` in reverse order. The exception is null on success, a later veto or a handled failure. Completion errors are logged and do not change the acknowledgement. Completion covers synchronous dispatch only.
+
+## Workspace user synchronization
+
+Registering a `UserStore` alone makes no Slack API calls. Set `slack.users.synchronization.enabled=true` to fetch the directory after OAuth installation or reinstallation. The default destination is an in-memory store. Supply a custom `UserStore` for persistence or use `slack.store.user.type=file` for local development. The file stores profile data in plaintext.
+
+Grant `users:read` for [Slack users.list](https://docs.slack.dev/reference/methods/users.list/). Email addresses also require `users:read.email`. Synchronization runs synchronously during installation and buffers all pages before writing. A failed fetch leaves existing data intact and the installation still succeeds. There is no scheduled refresh or automatic retry. Both built-in stores update users by ID and exclude deleted accounts from `findByTeam` unless `includeDeleted=true`.
+
 ## Webhooks only
 
 Use `io.hndrs.slack:slack-spring-boot-webhook:4.0.0-SNAPSHOT` for outbound delivery without MVC, bot credentials or a signing secret. The full starter already includes this module.
@@ -155,6 +178,7 @@ Inject `io.hndrs.slack.webhook.SlackWebhooks` and call `send("alerts", "Deployme
 
 ## Migrating from 3.0
 
+- If you relied on automatic user downloads, enable [workspace user synchronization](#workspace-user-synchronization) explicitly.
 - Replace custom `CredentialsProvider` implementations with the [individual providers](#credential-providers). In `~/.slack/credentials`, rename the old `slack_app_*` entries to the `slack.application.*` keys above. Spring application settings and environment variables now override the local file.
 - Replace `SlackClient` and `SpringSlackClient` with the SDK's `Slack` bean and `slack.methods(team.accessToken)`. Replace custom message models with SDK models.
 - Move `SlashCommandReceiver.onReceiveSlashCommand` to `CommandHandler.onSlashCommand` and change the parameter from `SlackCommand` to `SlashCommand`. Replace `EventReceiver` with `EventHandler` and split interactive receivers by payload type.

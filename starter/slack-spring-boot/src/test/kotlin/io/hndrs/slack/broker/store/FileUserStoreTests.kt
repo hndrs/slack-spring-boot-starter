@@ -154,7 +154,12 @@ internal class FileUserStoreTests {
             FileUserStore().put(User.sample().copy(id = "testuser1", teamId = "team1"))
             FileUserStore().put(User.sample().copy(id = "testuser2", teamId = "team2"))
 
-            Assertions.assertEquals(1, FileUserStore().findByTeam("team1").size)
+            val store = FileUserStore()
+            Assertions.assertEquals(1, store.findByTeam("team1").size)
+            val deleted = store.findById("testuser1").copy(isDeleted = true)
+            store.put(deleted)
+            Assertions.assertTrue(store.findByTeam("team1").isEmpty())
+            Assertions.assertEquals(listOf(deleted), store.findByTeam("team1", includeDeleted = true))
 
             // cleanup
             deleteFile()

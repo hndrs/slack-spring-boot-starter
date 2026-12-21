@@ -1,5 +1,6 @@
 package io.hndrs.slack.broker.autoconfiguration
 
+import io.hndrs.slack.broker.SlackInterceptor
 import io.hndrs.slack.broker.autoconfiguration.credentials.SlackSigningSecret
 import io.hndrs.slack.broker.credentials.SlackTokenProvider
 import io.hndrs.slack.broker.interactive.InteractiveComponentBroker
@@ -31,8 +32,9 @@ open class InteractiveComponentAutoConfiguration(private val signingSecret: Slac
     @ConditionalOnMissingBean
     open fun interactiveComponentBroker(
         registry: SlackHandlerRegistry,
+        interceptors: List<SlackInterceptor>,
         tokens: SlackTokenProvider,
     ): InteractiveComponentBroker {
-        return InteractiveComponentBroker(registry.actions, registry.closed, tokens, registry.submissions)
+        return InteractiveComponentBroker(registry.actions, registry.closed, tokens, registry.submissions, interceptors = interceptors)
     }
 }

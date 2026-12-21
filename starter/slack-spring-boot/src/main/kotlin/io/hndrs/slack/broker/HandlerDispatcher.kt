@@ -9,11 +9,11 @@ internal fun <H : Any> Iterable<H>.dispatch(
     supports: (H) -> Boolean,
     order: (H) -> Int = { (it as? Ordered)?.order ?: Ordered.HIGHEST_PRECEDENCE },
     propagate: (H, Exception) -> Boolean = { _, _ -> true },
-    beforeDispatch: (List<H>) -> Unit = {},
+    onNoMatch: () -> Unit = {},
     invoke: (H) -> Unit,
 ) {
     val matches = filter(supports).sortedBy(order)
-    beforeDispatch(matches)
+    if (matches.isEmpty()) onNoMatch()
     for (handler in matches) {
         try {
             invoke(handler)
