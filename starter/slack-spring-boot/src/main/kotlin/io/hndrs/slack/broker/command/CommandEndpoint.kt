@@ -36,14 +36,14 @@ class CommandEndpoint(
         produces = [MediaType.APPLICATION_JSON_VALUE]
     )
     fun receiveCommand(@Command slashCommand: SlashCommand, @RequestHeader headers: HttpHeaders) {
-        val team = this.tokens.workspace(slashCommand.teamId)
-        interceptors.intercept(SlackContext(team.teamId, slashCommand, headers)) {
+        val installation = this.tokens.workspace(slashCommand.teamId)
+        interceptors.intercept(SlackContext(installation.team.id, slashCommand, headers)) {
             slackCommandReceivers.dispatch(
                 supports = { it.supportsCommand(slashCommand) },
                 order = CommandHandler::order,
                 propagate = CommandHandler::shouldThrowException,
-                onNoMatch = { unknownCommandHandler?.onUnknownCommand(slashCommand, headers, team) },
-            ) { it.onSlashCommand(slashCommand, headers, team) }
+                onNoMatch = { unknownCommandHandler?.onUnknownCommand(slashCommand, headers, installation) },
+            ) { it.onSlashCommand(slashCommand, headers, installation) }
         }
     }
 }

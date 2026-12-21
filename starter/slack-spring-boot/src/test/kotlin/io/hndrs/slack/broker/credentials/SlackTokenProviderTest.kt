@@ -1,6 +1,7 @@
 package io.hndrs.slack.broker.credentials
 
-import io.hndrs.slack.broker.store.team.TeamStore
+import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.store.installation.InstallationStore
 import io.hndrs.slack.broker.store.team.Team
 import io.mockk.every
 import io.mockk.mockk
@@ -9,6 +10,13 @@ import org.junit.jupiter.api.Test
 
 class SlackTokenProviderTest {
     @Test
+    fun missingInstallationCannotSupplyAToken() {
+        val store = mockk<InstallationStore>()
+        every { store.findByTeamId("missing") } returns null
+        assertThrows(SlackCredentialException::class.java) { InstallationTokenProvider(store).resolve("missing") }
+    }
+
+    @Test
     fun rejectsBlankTokens() {
         val provider = SlackTokenProvider { "   " }
         assertThrows(SlackCredentialException::class.java) { provider.workspace("T1") }
@@ -16,9 +24,9 @@ class SlackTokenProviderTest {
 
     @Test
     fun rejectsInstallationForAnotherWorkspace() {
-        val teams = mockk<TeamStore>()
-        every { teams.findById("T1") } returns Team("T2", null, "other-token")
-        val provider = TeamStoreTokenProvider(teams)
+        val teams = mockk<InstallationStore>()
+        every { teams.findByTeamId("T1") } returns Installation(Team("T2", null), BotCredentials("other-token"))
+        val provider = InstallationTokenProvider(teams)
         assertThrows(SlackCredentialException::class.java) { provider.workspace("T1") }
     }
 }

@@ -2,11 +2,13 @@ package io.hndrs.slack.broker.installation
 
 import com.slack.api.Slack
 import com.slack.api.methods.request.oauth.OAuthV2AccessRequest
+import io.hndrs.slack.broker.credentials.BotCredentials
 import io.hndrs.slack.broker.credentials.OAuthCredentials
+import io.hndrs.slack.broker.store.installation.InstallationStore
 import io.hndrs.slack.broker.store.team.Team
-import io.hndrs.slack.broker.store.team.TeamStore
 import jakarta.servlet.http.HttpSession
 import java.net.URI
+import java.time.Instant
 import org.slf4j.LoggerFactory
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
@@ -20,7 +22,7 @@ import org.springframework.web.util.UriComponentsBuilder
 @RestController
 class InstallationEndpoint(
     private val installationHandlers: List<InstallationHandler>,
-    private val teamStore: TeamStore,
+    private val installationStore: InstallationStore,
     private val config: Config,
     private val slack: Slack,
 ) {
@@ -48,9 +50,9 @@ class InstallationEndpoint(
             return response(HttpStatus.BAD_REQUEST, config.errorRedirectUrl)
         }
         return try {
-            val team = obtainOauthAccess(code)
-            teamStore.put(team)
-            notifyHandlers(team)
+            val installation = obtainOauthAccess(code)
+            installationStore.save(installation)
+            notifyHandlers(installation)
             response(HttpStatus.OK, config.successRedirectUrl)
         } catch (failure: Exception) {
             LOG.error("Slack installation failed with {}", failure.javaClass.name)
@@ -59,17 +61,17 @@ class InstallationEndpoint(
     }
 
     @Suppress("TooGenericExceptionCaught") // An optional hook cannot roll back a saved installation.
-    private fun notifyHandlers(team: Team) {
+    private fun notifyHandlers(installation: Installation) {
         for (handler in installationHandlers) {
             try {
-                handler.onInstallation(team)
+                handler.onInstallation(installation)
             } catch (failure: Exception) {
                 LOG.error("Installation handler failed with {}", failure.javaClass.name)
             }
         }
     }
 
-    private fun obtainOauthAccess(code: String): Team {
+    private fun obtainOauthAccess(code: String): Installation {
         val request = OAuthV2AccessRequest.builder()
             .clientId(config.credentials.clientId)
             .clientSecret(config.credentials.clientSecret)
@@ -80,7 +82,16 @@ class InstallationEndpoint(
         check(result.isOk && !result.team?.id.isNullOrBlank() && !result.accessToken.isNullOrBlank()) {
             "Slack did not grant a workspace bot installation"
         }
-        return Team(result.team.id, result.team.name, result.accessToken)
+        val now = Instant.now()
+        return Installation(
+            team = Team(result.team.id, result.team.name),
+            credentials = BotCredentials(result.accessToken, result.refreshToken, result.expiresIn?.let { now.plusSeconds(it.toLong()) }),
+            appId = result.appId,
+            botUserId = result.botUserId,
+            installedBy = result.authedUser?.id,
+            installedAt = now,
+            scopes = result.scope.orEmpty().split(',').map(String::trim).filter(String::isNotEmpty).toSet(),
+        )
     }
 
     private fun response(status: HttpStatus, destination: URI?): ResponseEntity<Void> {

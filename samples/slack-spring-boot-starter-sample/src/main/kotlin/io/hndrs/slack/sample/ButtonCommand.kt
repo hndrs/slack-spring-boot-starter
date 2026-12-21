@@ -5,18 +5,19 @@ import com.slack.api.methods.kotlin_extension.request.chat.blocks
 import com.slack.api.model.kotlin_extension.block.element.ButtonStyle
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
-import io.hndrs.slack.broker.store.team.Team
+import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.util.methods
+import java.util.*
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.stereotype.Component
-import java.util.*
 
 @Component
 class ButtonCommand(
     private val slack: Slack,
 ) : CommandHandler {
-    override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team) {
-        slack.methods().chatPostMessage {
+    override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
+        slack.methods(installation).chatPostMessage {
             it.blocks {
                 actions {
                     button {
@@ -37,7 +38,6 @@ class ButtonCommand(
             }
                 .text("Components")
                 .channel(slashCommand.channelId)
-                .token(team.accessToken)
         }.also {
             LOG.info("{}", it)
         }

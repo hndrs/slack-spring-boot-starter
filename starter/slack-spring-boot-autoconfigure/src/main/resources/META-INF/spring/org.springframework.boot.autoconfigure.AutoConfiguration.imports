@@ -1,6 +1,6 @@
 io.hndrs.slack.broker.autoconfiguration.SlackCredentialsAutoConfiguration
 io.hndrs.slack.broker.autoconfiguration.BaseAutoConfiguration
-io.hndrs.slack.broker.autoconfiguration.TeamStoreAutoconfiguration
+io.hndrs.slack.broker.autoconfiguration.InstallationStoreAutoConfiguration
 io.hndrs.slack.broker.autoconfiguration.UserStoreAutoConfiguration
 io.hndrs.slack.broker.autoconfiguration.EventStoreAutoConfiguration
 io.hndrs.slack.broker.autoconfiguration.CommandEndpointAutoConfiguration

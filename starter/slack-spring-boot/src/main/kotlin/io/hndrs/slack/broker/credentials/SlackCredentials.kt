@@ -1,7 +1,9 @@
 package io.hndrs.slack.broker.credentials
 
+import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.store.installation.InstallationStore
 import io.hndrs.slack.broker.store.team.Team
-import io.hndrs.slack.broker.store.team.TeamStore
+import java.time.Instant
 
 /** Used only to verify signed requests from Slack. */
 fun interface SigningSecretProvider {
@@ -21,25 +23,36 @@ class OAuthCredentials(val clientId: String, val clientSecret: String) {
     }
 }
 
-/** Resolve the current bot token for the verified workspace on each delivery. */
+/** Keep secrets out of generated string representations and logs. */
+class BotCredentials(
+    val accessToken: String,
+    val refreshToken: String? = null,
+    val expiresAt: Instant? = null,
+) {
+    init {
+        if (accessToken.isBlank()) throw SlackCredentialException("Slack bot token must not be blank")
+    }
+}
+
 fun interface SlackTokenProvider {
     fun resolve(teamId: String): String
 
-    /** Store-backed providers can also supply workspace metadata in the same lookup. */
-    fun resolveTeam(teamId: String): Team = Team(teamId, null, resolve(teamId))
+    /** A token lambda needs no installation store. */
+    fun resolveInstallation(teamId: String): Installation = Installation(Team(teamId), BotCredentials(resolve(teamId)))
 }
 
-class TeamStoreTokenProvider(private val teams: TeamStore) : SlackTokenProvider {
-    override fun resolve(teamId: String): String = resolveTeam(teamId).accessToken
-    override fun resolveTeam(teamId: String): Team = teams.findById(teamId)
+class InstallationTokenProvider(private val store: InstallationStore) : SlackTokenProvider {
+    override fun resolve(teamId: String): String = resolveInstallation(teamId).credentials.accessToken
+
+    override fun resolveInstallation(teamId: String): Installation =
+        store.findByTeamId(teamId)?.takeIf { it.team.id == teamId }
+            ?: throw SlackCredentialException("No Slack installation for the requested workspace")
 }
 
-internal fun SlackTokenProvider.workspace(teamId: String): Team {
-    val team = resolveTeam(teamId)
-    if (team.teamId != teamId || team.accessToken.isBlank()) {
-        throw SlackCredentialException("No valid Slack token for the requested workspace")
-    }
-    return team
+internal fun SlackTokenProvider.workspace(teamId: String): Installation {
+    val installation = resolveInstallation(teamId)
+    if (installation.team.id != teamId) throw SlackCredentialException("Unexpected Slack workspace")
+    return installation
 }
 
 class SlackCredentialException(message: String) : RuntimeException(message)

@@ -5,11 +5,11 @@ import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
 import io.hndrs.slack.broker.command.UnknownCommandHandler
-import io.hndrs.slack.broker.credentials.TeamStoreTokenProvider
+import io.hndrs.slack.broker.credentials.InstallationTokenProvider
 import io.hndrs.slack.broker.extensions.sample
+import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.sample
-import io.hndrs.slack.broker.store.team.InMemoryTeamStore
-import io.hndrs.slack.broker.store.team.Team
+import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.mockk.every
 import io.mockk.mockk
 import java.util.concurrent.atomic.AtomicInteger
@@ -24,11 +24,11 @@ class CommandEndpointTests {
     @Test
     @DisplayName("exceptions are thrown at the end of the execution")
     fun shouldThrow() {
-        val teamStore = InMemoryTeamStore()
-        teamStore.put(Team.sample().copy(teamId = "TestId"))
+        val installationStore = InMemoryInstallationStore()
+        installationStore.save(Installation.sample("TestId"))
         val sampleEvent = SlashCommand.sample().copy(teamId = "TestId")
         Assertions.assertThrows(Exception::class.java) {
-            CommandEndpoint(listOf(ShouldThrowHandler(), ShouldThrowHandler()), TeamStoreTokenProvider(teamStore), mockk()).receiveCommand(
+            CommandEndpoint(listOf(ShouldThrowHandler(), ShouldThrowHandler()), InstallationTokenProvider(installationStore), mockk()).receiveCommand(
                 sampleEvent,
                 HttpHeaders.EMPTY
             )
@@ -36,7 +36,7 @@ class CommandEndpointTests {
     }
 
     class ShouldThrowHandler : CommandHandler {
-        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team) {
+        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
             error("Simulated error")
         }
 
@@ -48,9 +48,9 @@ class CommandEndpointTests {
     @Test
     @DisplayName("Broker Test")
     fun brokerTest() {
-        val teamStore = InMemoryTeamStore()
+        val installationStore = InMemoryInstallationStore()
 
-        teamStore.put(Team.sample().copy(teamId = "TestId"))
+        installationStore.save(Installation.sample("TestId"))
 
         val slack = mockk<Slack> {
             every { methods(any(), any()) } returns mockk()
@@ -60,10 +60,10 @@ class CommandEndpointTests {
         val errorReceiver = ErrorHandler()
         val mismatchReceiver = Unknown()
 
-        CommandEndpoint(listOf(successReceiver, errorReceiver), TeamStoreTokenProvider(teamStore))
+        CommandEndpoint(listOf(successReceiver, errorReceiver), InstallationTokenProvider(installationStore))
             .receiveCommand(SlashCommand.sample().copy(teamId = "TestId"), HttpHeaders.EMPTY)
 
-        CommandEndpoint(listOf(), TeamStoreTokenProvider(teamStore), mismatchReceiver)
+        CommandEndpoint(listOf(), InstallationTokenProvider(installationStore), mismatchReceiver)
             .receiveCommand(SlashCommand.sample().copy(teamId = "TestId"), HttpHeaders.EMPTY)
 
         Assertions.assertTrue(successReceiver.executed)
@@ -74,14 +74,14 @@ class CommandEndpointTests {
     @Test
     @DisplayName("Broker Test Without Metrics")
     fun brokerTestWithoutMetrics() {
-        val teamStore = InMemoryTeamStore()
+        val installationStore = InMemoryInstallationStore()
 
-        teamStore.put(Team.sample().copy(teamId = "TestId"))
+        installationStore.save(Installation.sample("TestId"))
 
         val successReceiver = SuccessHandler()
         val errorReceiver = ErrorHandler()
 
-        CommandEndpoint(listOf(successReceiver, errorReceiver), TeamStoreTokenProvider(teamStore), mockk(relaxed = true))
+        CommandEndpoint(listOf(successReceiver, errorReceiver), InstallationTokenProvider(installationStore), mockk(relaxed = true))
             .receiveCommand(SlashCommand.sample().copy(teamId = "TestId"), HttpHeaders.EMPTY)
 
         Assertions.assertTrue(successReceiver.executed)
@@ -96,10 +96,10 @@ class CommandEndpointTests {
         val second = SecondCommandHandler(atomic)
         val third = ThirdCommandHandler(atomic)
         val event = SlashCommand.sample().copy(teamId = "TestTeamId")
-        val store = InMemoryTeamStore()
-        store.put(Team.sample().copy(teamId = "TestTeamId"))
+        val store = InMemoryInstallationStore()
+        store.save(Installation.sample("TestTeamId"))
 
-        CommandEndpoint(listOf(third, second, first), TeamStoreTokenProvider(store), mockk())
+        CommandEndpoint(listOf(third, second, first), InstallationTokenProvider(store), mockk())
             .receiveCommand(event, HttpHeaders.EMPTY)
 
         Assertions.assertEquals(0, first.currentOrder)
@@ -114,7 +114,7 @@ class CommandEndpointTests {
             return 1
         }
 
-        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team) {
+        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
             currentOrder = current.getAndIncrement()
         }
     }
@@ -125,7 +125,7 @@ class CommandEndpointTests {
             return 2
         }
 
-        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team) {
+        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
             currentOrder = current.getAndIncrement()
         }
     }
@@ -136,7 +136,7 @@ class CommandEndpointTests {
             return 3
         }
 
-        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team) {
+        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
             currentOrder = current.getAndIncrement()
         }
     }
@@ -145,7 +145,7 @@ class CommandEndpointTests {
 
         var executed: Boolean = false
 
-        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team) {
+        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
             executed = true
         }
     }
@@ -154,7 +154,7 @@ class CommandEndpointTests {
 
         var executed: Boolean = false
 
-        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team) {
+        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
             executed = true
             error("Failing Test Case")
         }
@@ -166,7 +166,7 @@ class CommandEndpointTests {
         override fun onUnknownCommand(
             slashCommand: SlashCommand,
             headers: HttpHeaders,
-            team: Team,
+            installation: Installation,
         ) {
             executed = true
         }

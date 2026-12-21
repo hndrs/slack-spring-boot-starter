@@ -9,8 +9,10 @@ import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
 import io.hndrs.slack.broker.command.UnknownCommandHandler
+import io.hndrs.slack.broker.credentials.BotCredentials
 import io.hndrs.slack.broker.credentials.SlackTokenProvider
-import io.hndrs.slack.broker.store.team.InMemoryTeamStore
+import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.hndrs.slack.broker.store.team.Team
 import io.mockk.every
 import io.mockk.mockk
@@ -40,7 +42,7 @@ class SlackHandlerRegistryTest {
             .withPropertyValues("slack.commands.unknown-command.enabled=false")
             .run {
                 assertTrue(!it.beanFactory.containsSingleton("probe"))
-                it.getBean(InMemoryTeamStore::class.java).put(Team("T", null, "test"))
+                it.getBean(InMemoryInstallationStore::class.java).save(Installation(Team("T", null), BotCredentials("test")))
                 val command = SlashCommand("", "T", "", "", "", "", "", "/probe", "", "", "", null, null, "")
                 it.getBean(CommandEndpoint::class.java).receiveCommand(command, HttpHeaders.EMPTY)
                 assertTrue(it.getBean(LazyHandler::class.java).invoked)
@@ -55,22 +57,25 @@ class SlackHandlerRegistryTest {
                 CommandEndpointAutoConfiguration::class.java,
             )
         )
-        .withBean(InMemoryTeamStore::class.java)
+        .withBean(InMemoryInstallationStore::class.java)
 
     open class Commands : CommandHandler {
         val calls = mutableListOf<String>()
         var client: MethodsClient? = null
+        var received: Installation? = null
 
         override fun supportsCommand(slashCommand: SlashCommand) = slashCommand.command == "/hello"
         override fun order() = 10
-        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team) {
+        override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
             calls.add("interface")
         }
 
         @SlackCommand("/hello")
         @Order(5)
-        open fun greet(command: SlashCommand, team: Team, methods: MethodsClient, headers: HttpHeaders) {
-            calls.add("${command.text} ${team.teamId} ${headers.getFirst("test")}")
+        open fun greet(command: SlashCommand, team: Team, methods: MethodsClient, headers: HttpHeaders, installation: Installation) {
+            assertSame(team, installation.team)
+            received = installation
+            calls.add("${command.text} ${team.id} ${headers.getFirst("test")}")
             client = methods
         }
     }
@@ -109,14 +114,15 @@ class SlackHandlerRegistryTest {
             .withBean(Slack::class.java, Supplier { slack })
             .withBean(UnknownCommandHandler::class.java, Supplier { fallback })
             .run {
-                val team = Team("T", null, "token")
-                it.getBean(InMemoryTeamStore::class.java).put(team)
+                val installation = Installation(Team("T", null), BotCredentials("token"))
+                it.getBean(InMemoryInstallationStore::class.java).save(installation)
                 val endpoint = it.getBean(CommandEndpoint::class.java)
                 val command = SlashCommand("", "T", "", "", "", "", "", "/hello", "hi", "", "", null, null, "")
                 val headers = HttpHeaders().apply { set("test", "value") }
                 endpoint.receiveCommand(command, headers)
                 assertEquals(listOf("hi T value", "interface"), commands.calls)
                 assertSame(methods, commands.client)
+                assertSame(installation, commands.received)
                 verify(exactly = 0) { fallback.onUnknownCommand(any(), any(), any()) }
                 endpoint.receiveCommand(command.copy(command = "/missing"), headers)
                 verify(exactly = 1) { fallback.onUnknownCommand(any(), any(), any()) }
@@ -149,6 +155,7 @@ class SlackHandlerRegistryTest {
                 verify(exactly = 1) { slack.methods("token-T1") }
                 verify(exactly = 1) { slack.methods("token-T2") }
                 assertSame(methods, commands.client)
+                assertEquals(Team("T2"), commands.received?.team)
             }
     }
 

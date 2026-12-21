@@ -9,9 +9,9 @@ import io.hndrs.slack.broker.event.EventHandler
 import io.hndrs.slack.broker.event.EventRequest
 import io.hndrs.slack.broker.event.SlackChallenge
 import io.hndrs.slack.broker.event.SlackEvent
+import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.intercept
 import io.hndrs.slack.broker.store.event.EventStore
-import io.hndrs.slack.broker.store.team.Team
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -72,13 +72,13 @@ class EventEndpoint(
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
     }
 
-    private fun invoke(event: SlackEvent, headers: HttpHeaders, team: Team) {
-        interceptors.intercept(SlackContext(team.teamId, event, headers)) {
+    private fun invoke(event: SlackEvent, headers: HttpHeaders, installation: Installation) {
+        interceptors.intercept(SlackContext(installation.team.id, event, headers)) {
             handlers.dispatch(
                 supports = { it.supportsEvent(event) },
                 order = EventHandler::order,
                 propagate = EventHandler::shouldThrowException,
-            ) { it.onReceiveEvent(event, headers, team) }
+            ) { it.onReceiveEvent(event, headers, installation) }
         }
     }
 }

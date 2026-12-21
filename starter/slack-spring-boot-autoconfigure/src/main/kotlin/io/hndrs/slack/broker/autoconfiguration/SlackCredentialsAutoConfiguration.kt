@@ -1,13 +1,13 @@
 package io.hndrs.slack.broker.autoconfiguration
 
 import io.hndrs.slack.broker.autoconfiguration.credentials.SlackSigningSecret
+import io.hndrs.slack.broker.credentials.InstallationTokenProvider
 import io.hndrs.slack.broker.credentials.OAuthCredentials
 import io.hndrs.slack.broker.credentials.OAuthCredentialsProvider
 import io.hndrs.slack.broker.credentials.SigningSecretProvider
 import io.hndrs.slack.broker.credentials.SlackCredentialException
 import io.hndrs.slack.broker.credentials.SlackTokenProvider
-import io.hndrs.slack.broker.credentials.TeamStoreTokenProvider
-import io.hndrs.slack.broker.store.team.TeamStore
+import io.hndrs.slack.broker.store.installation.InstallationStore
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -49,10 +49,10 @@ class SlackCredentialsAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    fun slackTokenProvider(properties: SlackApplicationProperties, @Lazy teams: TeamStore): SlackTokenProvider {
+    fun slackTokenProvider(properties: SlackApplicationProperties, @Lazy installations: InstallationStore): SlackTokenProvider {
         val teamId = properties.teamId?.trim()
         val token = properties.botToken?.trim()
-        if (teamId == null && token == null) return TeamStoreTokenProvider(teams)
+        if (teamId == null && token == null) return InstallationTokenProvider(installations)
         if (teamId.isNullOrEmpty() || token.isNullOrEmpty()) {
             throw SlackCredentialException("Set both slack.application.team-id and slack.application.bot-token")
         }

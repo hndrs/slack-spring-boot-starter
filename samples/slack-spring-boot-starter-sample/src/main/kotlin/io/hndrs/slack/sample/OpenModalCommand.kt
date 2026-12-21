@@ -7,7 +7,8 @@ import com.slack.api.model.view.ViewTitle
 import com.slack.api.model.view.Views
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
-import io.hndrs.slack.broker.store.team.Team
+import io.hndrs.slack.broker.installation.Installation
+import io.hndrs.slack.broker.util.methods
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.stereotype.Component
@@ -16,8 +17,8 @@ import org.springframework.stereotype.Component
 class OpenModalCommand(
     private val slack: Slack,
 ) : CommandHandler {
-    override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team) {
-        slack.methods().viewsOpen {
+    override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation) {
+        slack.methods(installation).viewsOpen {
             it.view(
                 Views.view {
                     it.blocks {
@@ -35,7 +36,6 @@ class OpenModalCommand(
                 }
             )
                 .triggerId(slashCommand.triggerId)
-                .token(team.accessToken)
         }.also {
             LOG.info("{}", it)
         }

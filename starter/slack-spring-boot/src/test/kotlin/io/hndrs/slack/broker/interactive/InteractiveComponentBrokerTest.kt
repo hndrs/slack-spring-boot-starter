@@ -4,9 +4,9 @@ import com.slack.api.util.json.GsonFactory
 import io.hndrs.slack.broker.SlackContext
 import io.hndrs.slack.broker.SlackInterceptor
 import io.hndrs.slack.broker.extensions.sample
+import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.interactive.views.ViewClosedPayload
 import io.hndrs.slack.broker.interactive.views.ViewClosedReceiver
-import io.hndrs.slack.broker.store.team.Team
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -16,7 +16,7 @@ import org.springframework.http.HttpHeaders
 
 class InteractiveComponentBrokerTest {
 
-    private val team = Team.sample()
+    private val installation = Installation.sample()
     private val testBlockAction = TestBlockAction()
     private val testViewClosed = TestViewClosed()
 
@@ -28,7 +28,7 @@ class InteractiveComponentBrokerTest {
     private val underTest: InteractiveComponentBroker = InteractiveComponentBroker(
         blockActionReceivers = setOf(testBlockAction),
         viewClosedReceivers = setOf(testViewClosed),
-        tokens = { team.accessToken },
+        tokens = { installation.credentials.accessToken },
         interceptors = listOf(interceptor),
         gson = spyk(GsonFactory.createSnakeCase()) {
             every { fromJson(any<String>(), BlockActionPayload::class.java) } returns mockk()
@@ -43,7 +43,7 @@ class InteractiveComponentBrokerTest {
             {
                 "type" : "${BlockActionPayload.TYPE}",
                 "team" : {
-                    "id" : "${team.teamId}"
+                    "id" : "${installation.team.id}"
                 }
             }
             """.trimIndent(),
@@ -61,7 +61,7 @@ class InteractiveComponentBrokerTest {
             {
                 "type" : "${ViewClosedPayload.TYPE}",
                 "team" : {
-                    "id" : "${team.teamId}"
+                    "id" : "${installation.team.id}"
                 }
             }
             """.trimIndent(),
@@ -74,14 +74,14 @@ class InteractiveComponentBrokerTest {
 
     internal class TestBlockAction : BlockActionReceiver {
         var executed = false
-        override fun onBlockAction(payload: BlockActionPayload, headers: HttpHeaders, team: Team) {
+        override fun onBlockAction(payload: BlockActionPayload, headers: HttpHeaders, installation: Installation) {
             executed = true
         }
     }
 
     internal class TestViewClosed : ViewClosedReceiver {
         var executed = false
-        override fun onViewClosed(payload: ViewClosedPayload, headers: HttpHeaders, team: Team) {
+        override fun onViewClosed(payload: ViewClosedPayload, headers: HttpHeaders, installation: Installation) {
             executed = true
         }
     }

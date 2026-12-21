@@ -1,7 +1,7 @@
 package io.hndrs.slack.broker.command
 
 import com.slack.api.Slack
-import io.hndrs.slack.broker.store.team.Team
+import io.hndrs.slack.broker.installation.Installation
 import org.springframework.http.HttpHeaders
 
 /**
@@ -12,9 +12,9 @@ interface UnknownCommandHandler {
      * MismatchReceiver that responds with a default error message when no command was found
      *
      * @param slashCommand the received slack-command
-     * @param team the team according to that slash-command
+     * @param installation the workspace installation
      */
-    fun onUnknownCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team)
+    fun onUnknownCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation)
 }
 
 /**
@@ -28,9 +28,9 @@ class DefaultUnknownCommandHandler(
     override fun onUnknownCommand(
         slashCommand: SlashCommand,
         headers: HttpHeaders,
-        team: Team,
+        installation: Installation,
     ) {
-        slack.methods(team.accessToken).chatPostEphemeral {
+        slack.methods(installation.credentials.accessToken).chatPostEphemeral {
             it
                 .channel(slashCommand.channelId)
                 .user(slashCommand.userId)

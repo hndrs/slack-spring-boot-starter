@@ -1,6 +1,6 @@
 package io.hndrs.slack.broker.interactive.views
 
-import io.hndrs.slack.broker.store.team.Team
+import io.hndrs.slack.broker.installation.Installation
 import org.springframework.http.HttpHeaders
 
 /**
@@ -18,7 +18,7 @@ interface ViewClosedReceiver {
      * method that will only be invoked when [supports] returned true
      *
      * @param payload the incoming [ViewClosedPayload]
-     * @param team the extracted team with the access-token that is used for further actions
+     * @param installation the current workspace bot installation
      */
-    fun onViewClosed(payload: ViewClosedPayload, headers: HttpHeaders, team: Team)
+    fun onViewClosed(payload: ViewClosedPayload, headers: HttpHeaders, installation: Installation)
 }

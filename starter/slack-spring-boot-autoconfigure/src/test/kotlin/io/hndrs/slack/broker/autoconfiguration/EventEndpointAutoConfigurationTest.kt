@@ -3,7 +3,7 @@ package io.hndrs.slack.broker.autoconfiguration
 import io.hndrs.slack.broker.event.http.EventArgumentResolver
 import io.hndrs.slack.broker.event.http.EventEndpoint
 import io.hndrs.slack.broker.store.event.InMemoryEventStore
-import io.hndrs.slack.broker.store.team.InMemoryTeamStore
+import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.kotest.assertions.throwables.shouldNotThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.instanceOf
@@ -20,7 +20,7 @@ class EventEndpointAutoConfigurationTest {
     fun `event endpoint registered`() {
         WebApplicationContextRunner()
             .withPropertyValues("slack.application.signing-secret=test")
-            .withBean(InMemoryTeamStore::class.java)
+            .withBean(InMemoryInstallationStore::class.java)
             .withBean(InMemoryEventStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(
@@ -37,7 +37,7 @@ class EventEndpointAutoConfigurationTest {
     fun `required argument resolver is registered`() {
         WebApplicationContextRunner()
             .withPropertyValues("slack.application.signing-secret=test")
-            .withBean(InMemoryTeamStore::class.java)
+            .withBean(InMemoryInstallationStore::class.java)
             .withBean(InMemoryEventStore::class.java)
             .withConfiguration(
                 AutoConfigurations.of(

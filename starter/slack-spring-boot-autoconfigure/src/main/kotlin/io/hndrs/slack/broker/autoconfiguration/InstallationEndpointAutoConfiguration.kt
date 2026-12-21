@@ -4,7 +4,7 @@ import com.slack.api.Slack
 import io.hndrs.slack.broker.credentials.OAuthCredentialsProvider
 import io.hndrs.slack.broker.installation.InstallationEndpoint
 import io.hndrs.slack.broker.installation.InstallationHandler
-import io.hndrs.slack.broker.store.team.TeamStore
+import io.hndrs.slack.broker.store.installation.InstallationStore
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
@@ -27,14 +27,14 @@ open class InstallationEndpointAutoConfiguration {
     @ConditionalOnMissingBean
     open fun installationBroker(
         installationHandlers: List<InstallationHandler>,
-        teamStore: TeamStore,
+        installationStore: InstallationStore,
         slackClient: Slack,
         credentialsProvider: OAuthCredentialsProvider,
         properties: InstallationEndpointConfigurationProperties,
     ): InstallationEndpoint {
         return InstallationEndpoint(
             installationHandlers,
-            teamStore,
+            installationStore,
             InstallationEndpoint.Config(
                 credentialsProvider.credentials(),
                 properties.scopes,

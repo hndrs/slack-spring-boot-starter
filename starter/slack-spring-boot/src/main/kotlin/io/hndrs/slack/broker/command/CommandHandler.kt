@@ -1,6 +1,6 @@
 package io.hndrs.slack.broker.command
 
-import io.hndrs.slack.broker.store.team.Team
+import io.hndrs.slack.broker.installation.Installation
 import org.springframework.core.Ordered
 import org.springframework.http.HttpHeaders
 
@@ -19,9 +19,9 @@ interface CommandHandler {
      * method that will only be invoked when [supportsCommand] returned true
      *
      * @param slashCommand the incoming command
-     * @param team the extracted team with the access-token that is used for further actions
+     * @param installation the current workspace bot installation
      */
-    fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, team: Team)
+    fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, installation: Installation)
 
     /**
      * Method that determines if an exception in this receiver should be thrown

@@ -1,13 +1,15 @@
 package io.hndrs.slack.broker.autoconfiguration
 
+import io.hndrs.slack.broker.credentials.BotCredentials
 import io.hndrs.slack.broker.credentials.OAuthCredentials
 import io.hndrs.slack.broker.credentials.OAuthCredentialsProvider
 import io.hndrs.slack.broker.credentials.SigningSecretProvider
 import io.hndrs.slack.broker.credentials.SlackCredentialException
 import io.hndrs.slack.broker.credentials.SlackTokenProvider
+import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.installation.InstallationEndpoint
 import io.hndrs.slack.broker.store.event.InMemoryEventStore
-import io.hndrs.slack.broker.store.team.InMemoryTeamStore
+import io.hndrs.slack.broker.store.installation.InMemoryInstallationStore
 import io.hndrs.slack.broker.store.team.Team
 import java.util.function.Supplier
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -23,7 +25,7 @@ import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration
 class SigningSecretTests {
     private val context = WebApplicationContextRunner()
         .withBean(InMemoryEventStore::class.java)
-        .withBean(InMemoryTeamStore::class.java)
+        .withBean(InMemoryInstallationStore::class.java)
         .withConfiguration(
             AutoConfigurations.of(
                 BaseAutoConfiguration::class.java, SlackCredentialsAutoConfiguration::class.java, CommandEndpointAutoConfiguration::class.java,
@@ -115,12 +117,12 @@ class SigningSecretTests {
     @Test
     fun defaultProviderUsesCurrentInstallationAndPreservesMetadata() {
         context.withPropertyValues("slack.application.signing-secret=signed").run {
-            val store = it.getBean(InMemoryTeamStore::class.java)
+            val store = it.getBean(InMemoryInstallationStore::class.java)
             val tokens = it.getBean(SlackTokenProvider::class.java)
-            val team = Team("T", "workspace", "old")
-            store.put(team)
-            assertEquals(team, tokens.resolveTeam("T"))
-            store.put(team.copy(accessToken = "rotated"))
+            val installation = Installation(Team("T", "workspace"), BotCredentials("old"))
+            store.save(installation)
+            assertEquals(installation, tokens.resolveInstallation("T"))
+            store.save(installation.copy(credentials = BotCredentials("rotated")))
             assertEquals("rotated", tokens.resolve("T"))
         }
     }

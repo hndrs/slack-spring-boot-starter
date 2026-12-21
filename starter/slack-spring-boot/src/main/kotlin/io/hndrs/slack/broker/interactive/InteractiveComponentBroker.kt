@@ -44,32 +44,32 @@ class InteractiveComponentBroker(
     )
     fun receiveCommand(@InteractivePayload payloadJson: String, @RequestHeader headers: HttpHeaders) {
         val payload = gson.fromJson(payloadJson, Payload::class.java)
-        val team = this.tokens.workspace(payload.team.id)
+        val installation = this.tokens.workspace(payload.team.id)
 
         when (payload.type) {
             BlockActionPayload.TYPE -> {
                 val blockActionPayload = gson.fromJson(payloadJson, BlockActionPayload::class.java)
-                interceptors.intercept(SlackContext(team.teamId, blockActionPayload, headers)) {
+                interceptors.intercept(SlackContext(installation.team.id, blockActionPayload, headers)) {
                     blockActionReceivers.dispatch(supports = { it.supports(blockActionPayload) }) {
-                        it.onBlockAction(blockActionPayload, headers, team)
+                        it.onBlockAction(blockActionPayload, headers, installation)
                     }
                 }
             }
 
             ViewClosedPayload.TYPE -> {
                 val viewClosedPayload = gson.fromJson(payloadJson, ViewClosedPayload::class.java)
-                interceptors.intercept(SlackContext(team.teamId, viewClosedPayload, headers)) {
+                interceptors.intercept(SlackContext(installation.team.id, viewClosedPayload, headers)) {
                     viewClosedReceivers.dispatch(supports = { it.supports(viewClosedPayload) }) {
-                        it.onViewClosed(viewClosedPayload, headers, team)
+                        it.onViewClosed(viewClosedPayload, headers, installation)
                     }
                 }
             }
 
             "view_submission" -> {
                 val submission = gson.fromJson(payloadJson, ViewSubmissionPayload::class.java)
-                interceptors.intercept(SlackContext(team.teamId, submission, headers)) {
+                interceptors.intercept(SlackContext(installation.team.id, submission, headers)) {
                     submissions.dispatch(supports = { it.supports(submission) }) {
-                        it.onViewSubmission(submission, headers, team)
+                        it.onViewSubmission(submission, headers, installation)
                     }
                 }
             }

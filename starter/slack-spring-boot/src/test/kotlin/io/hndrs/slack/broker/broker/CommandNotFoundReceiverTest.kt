@@ -7,8 +7,8 @@ import com.slack.api.methods.request.chat.ChatPostEphemeralRequest
 import io.hndrs.slack.broker.command.DefaultUnknownCommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
 import io.hndrs.slack.broker.extensions.sample
+import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.sample
-import io.hndrs.slack.broker.store.team.Team
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -41,7 +41,7 @@ internal class CommandNotFoundReceiverTest {
         DefaultUnknownCommandHandler(slack, expectedText).onUnknownCommand(
             command,
             HttpHeaders.EMPTY,
-            Team.sample(),
+            Installation.sample(),
         )
 
         verify {
