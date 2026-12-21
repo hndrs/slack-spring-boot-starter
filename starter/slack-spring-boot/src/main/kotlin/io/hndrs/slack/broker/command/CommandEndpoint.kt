@@ -37,7 +37,8 @@ class CommandEndpoint(
         consumes = ["application/x-www-form-urlencoded"],
         produces = [MediaType.APPLICATION_JSON_VALUE]
     )
-    fun receiveCommand(@Command slashCommand: SlashCommand, @RequestHeader headers: HttpHeaders) = observations.request("command") { request ->
+    fun receiveCommand(@Command slashCommand: SlashCommand, @RequestHeader headers: HttpHeaders) = observations.request("command", headers) { request ->
+        observations.describe(request, slashCommand)
         val workspace = this.resolver.resolveChecked(slashCommand.teamId)
         interceptors.intercept(SlackContext(workspace.team.id, slashCommand, headers)) {
             slackCommandReceivers.dispatch(

@@ -8,7 +8,10 @@ data class BaseConfigurationProperties(
     val observability: Observability = Observability(),
     val logging: Logging = Logging(),
 ) {
-    data class Observability(val enabled: Boolean = true)
+    data class Observability(
+        val enabled: Boolean = true,
+        val includeIdentifiers: Boolean = false,
+    )
 
     data class Logging(
         val enabled: Boolean = true,

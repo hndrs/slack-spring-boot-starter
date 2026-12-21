@@ -58,6 +58,7 @@ class InstallationEndpoint<T : Any>(
         }
         try {
             val installation = obtainOauthAccess(code)
+            observations.describe(observation, installation)
             installationStore.save(installation)
             @Suppress("UNCHECKED_CAST") // Issued by this endpoint and consumed once in the same session.
             notifyHandlers(installation, context as T)

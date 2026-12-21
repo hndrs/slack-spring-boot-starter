@@ -1,6 +1,5 @@
 package io.hndrs.slack.broker.interactive
 
-import com.slack.api.util.json.GsonFactory
 import io.hndrs.slack.broker.SlackContext
 import io.hndrs.slack.broker.SlackInterceptor
 import io.hndrs.slack.broker.TestObservations
@@ -10,9 +9,6 @@ import io.hndrs.slack.broker.installation.SlackWorkspace
 import io.hndrs.slack.broker.interactive.views.ViewClosedPayload
 import io.hndrs.slack.broker.interactive.views.ViewClosedReceiver
 import io.kotest.matchers.shouldBe
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.spyk
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpHeaders
 
@@ -34,10 +30,6 @@ class InteractiveComponentBrokerTest {
         viewClosedReceivers = setOf(testViewClosed),
         resolver = { workspace },
         interceptors = listOf(interceptor),
-        gson = spyk(GsonFactory.createSnakeCase()) {
-            every { fromJson(any<String>(), BlockActionPayload::class.java) } returns mockk()
-            every { fromJson(any<String>(), ViewClosedPayload::class.java) } returns mockk()
-        }
     )
 
     @Test
@@ -46,6 +38,8 @@ class InteractiveComponentBrokerTest {
             """
             {
                 "type" : "${BlockActionPayload.TYPE}",
+                "user": {"id":"U1"},
+                "view": {"callback_id":"close"},
                 "team" : {
                     "id" : "${workspace.team.id}"
                 }
@@ -66,6 +60,8 @@ class InteractiveComponentBrokerTest {
             """
             {
                 "type" : "${ViewClosedPayload.TYPE}",
+                "user": {"id":"U1"},
+                "view": {"callback_id":"close"},
                 "team" : {
                     "id" : "${workspace.team.id}"
                 }

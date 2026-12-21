@@ -16,7 +16,9 @@ import org.springframework.web.servlet.HandlerInterceptor
 internal class SlackAcknowledgementInterceptor(
     private val observations: SlackObservations,
 ) : HandlerInterceptor {
-    private class Timing(val observation: Observation, val context: SlackAcknowledgementObservationContext)
+    private class Timing(val observation: Observation, val context: SlackAcknowledgementObservationContext) {
+        val scope = observation.openScope()
+    }
 
     override fun preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: Any): Boolean {
         val type = when {
@@ -40,8 +42,14 @@ internal class SlackAcknowledgementInterceptor(
     override fun afterCompletion(request: HttpServletRequest, response: HttpServletResponse, handler: Any, ex: Exception?) {
         val timing = request.getAttribute(KEY) as? Timing ?: return
         request.removeAttribute(KEY)
-        timing.context.complete(response.status, ex == null && HttpStatusCode.valueOf(response.status).is2xxSuccessful)
-        timing.observation.stop()
+        try {
+            val successful = ex == null && HttpStatusCode.valueOf(response.status).is2xxSuccessful
+            timing.context.complete(response.status, successful)
+            if (!successful) timing.observation.error(IllegalStateException("Slack acknowledgement failed"))
+        } finally {
+            timing.scope.close()
+            timing.observation.stop()
+        }
     }
 
     private companion object {

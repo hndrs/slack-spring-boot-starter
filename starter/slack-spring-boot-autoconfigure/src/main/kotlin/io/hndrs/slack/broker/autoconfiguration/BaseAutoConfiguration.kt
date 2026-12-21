@@ -28,12 +28,16 @@ open class BaseAutoConfiguration {
     open fun slackObservations(
         properties: BaseConfigurationProperties,
         registry: ObservationRegistry?,
+        handlers: SlackHandlerRegistry,
         request: SlackRequestObservationConvention?,
         handlerConvention: SlackHandlerObservationConvention?,
         acknowledgement: SlackAcknowledgementObservationConvention?,
     ): SlackObservations =
         if (properties.observability.enabled && registry != null) {
-            SlackObservations(registry, request, handlerConvention, acknowledgement) { handler ->
+            SlackObservations(
+                registry, request, handlerConvention, acknowledgement,
+                properties.observability.includeIdentifiers, handlers::isRegistered,
+            ) { handler ->
                 (handler as? NamedSlackHandler)?.observationName
                     ?: AopUtils.getTargetClass(handler).name.substringBefore('/')
             }

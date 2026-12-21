@@ -56,7 +56,8 @@ class EventEndpoint(
         }
         if (event is SlackEvent) {
             try {
-                observations.request("event") { request ->
+                observations.request("event", headers) { request ->
+                    observations.describe(request, event)
                     var delivered = false
                     eventStore.process(event) {
                         delivered = true

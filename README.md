@@ -259,6 +259,23 @@ Use timer counts for throughput and errors. For example, divide `slack.handler` 
 
 These timers replace the individual 3.x Slack counters. Update dashboards to use the timer counts and tags above.
 
+### Tracing
+
+With a Micrometer tracing bridge configured, a synchronous delivery to an annotated handler can produce the following trace.
+
+```text
+HTTP POST /events
+└── slack.acknowledgement
+    └── slack.event app_mention
+        └── slack.handler mentions.onMention
+```
+
+The HTTP span comes from Spring MVC instrumentation. Only registered annotation values contribute to operation names. Unregistered commands and events use generic names. Each matching handler gets its own span. A best-effort handler failure marks that span as failed even when Slack receives HTTP 200. The starter redacts exception messages on its own spans.
+
+Look for `slack.retry.received`, `slack.event.duplicate`, `slack.handler.unmatched` and `slack.installation.declined` on request spans. Valid retry numbers and recognized retry reasons are trace attributes. A duplicate delivery has no handler span.
+
+To correlate deliveries by Slack identifiers, set `slack.observability.include-identifiers=true`. This opts into `slack.team.id`, `slack.user.id`, `slack.channel.id` and `slack.event.id` when available. They are high-cardinality attributes excluded from the default meter tags. Leave the setting off if your tracing backend should not receive these identifiers.
+
 ### Customize observations
 
 The acknowledgement timer records MVC duration. Choose latency targets in your application or monitoring backend. For example, to publish two histogram buckets with Spring Boot, set the following property.

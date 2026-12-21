@@ -47,6 +47,10 @@ class SlackHandlerRegistry(
     internal val submissions = mutableSetOf<ViewSubmissionReceiver>()
     internal val closed = mutableSetOf<ViewClosedReceiver>()
 
+    private val registered = mutableSetOf<Pair<String, String>>()
+
+    internal fun isRegistered(type: String, value: String) = (type to value) in registered
+
     override fun afterSingletonsInstantiated() {
         commands.addAll(handlers(CommandHandler::class.java))
         events.addAll(handlers(EventHandler::class.java))
@@ -89,6 +93,15 @@ class SlackHandlerRegistry(
             }
         }
 
+    private fun traceMapping(mapping: Annotation) = when (mapping) {
+        is SlackCommand -> "command" to mapping.value
+        is EventMapping -> "event" to mapping.value
+        is SlackAction -> "action" to mapping.value
+        is SlackViewSubmission -> "view_submission" to mapping.value
+        is SlackViewClosed -> "view_closed" to mapping.value
+        else -> error("Unknown Slack mapping")
+    }
+
     private fun register(name: String, method: Method) {
         val mapping = method.annotations.single { it.annotationClass in mappings }
         val payload = mappings.getValue(mapping.annotationClass)
@@ -111,6 +124,7 @@ class SlackHandlerRegistry(
             val (bean, invocable) = target
             ReflectionUtils.invokeMethod(invocable, bean, *args.toTypedArray())
         }
+        registered += traceMapping(mapping)
         when (mapping) {
             is SlackCommand -> {
                 require(mapping.value.startsWith("/") && mapping.value.length > 1) { "Invalid command on $method" }
