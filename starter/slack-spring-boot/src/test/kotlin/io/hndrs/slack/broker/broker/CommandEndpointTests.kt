@@ -1,6 +1,7 @@
 package io.hndrs.slack.broker.broker
 
 import com.slack.api.Slack
+import io.hndrs.slack.broker.TestObservations
 import io.hndrs.slack.broker.command.CommandEndpoint
 import io.hndrs.slack.broker.command.CommandHandler
 import io.hndrs.slack.broker.command.SlashCommand
@@ -21,6 +22,31 @@ import org.springframework.http.HttpHeaders
 
 @DisplayName("Command Broker Tests")
 class CommandEndpointTests {
+    private val metrics = TestObservations()
+
+    @Test
+    fun bestEffortFailuresAreSeparateFromAcknowledgedCommands() {
+        val command = SlashCommand.sample().copy(teamId = "T1")
+        val resolver = SlackWorkspaceResolver.singleWorkspace(command.teamId, "token")
+        val nested = object : CommandHandler {
+            override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, workspace: SlackWorkspace) {
+                val observation = metrics.registry.currentObservation!!.contextView
+                Assertions.assertEquals("slack.handler", observation.name)
+                Assertions.assertEquals("slack.request", observation.parentObservation!!.contextView.name)
+            }
+        }
+        CommandEndpoint(listOf(ErrorHandler(), nested), resolver, observations = metrics.observations)
+            .receiveCommand(command, HttpHeaders.EMPTY)
+        Assertions.assertEquals(1L, metrics.count("request", "command", "success"))
+        Assertions.assertEquals(1L, metrics.count("handler", "command", "failure"))
+        Assertions.assertEquals(1L, metrics.count("handler", "command", "success"))
+        Assertions.assertNull(metrics.registry.currentObservation)
+
+        CommandEndpoint(emptyList(), resolver, Unknown(), observations = metrics.observations)
+            .receiveCommand(command, HttpHeaders.EMPTY)
+        Assertions.assertEquals(1L, metrics.count("request", "command", "unmatched"))
+        Assertions.assertEquals(1L, metrics.count("handler", "unknown_command", "success"))
+    }
 
     @Test
     @DisplayName("exceptions are thrown at the end of the execution")

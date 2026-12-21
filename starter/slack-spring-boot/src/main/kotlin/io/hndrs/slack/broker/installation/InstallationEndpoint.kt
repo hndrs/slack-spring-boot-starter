@@ -2,6 +2,7 @@ package io.hndrs.slack.broker.installation
 
 import com.slack.api.Slack
 import com.slack.api.methods.request.oauth.OAuthV2AccessRequest
+import io.hndrs.slack.broker.SlackObservations
 import io.hndrs.slack.broker.credentials.BotCredentials
 import io.hndrs.slack.broker.credentials.OAuthCredentials
 import io.hndrs.slack.broker.store.installation.InstallationStore
@@ -26,10 +27,11 @@ class InstallationEndpoint<T : Any>(
     private val installationStore: InstallationStore,
     private val config: Config,
     private val slack: Slack,
+    private val observations: SlackObservations = SlackObservations(),
     private val contextProvider: InstallationContextProvider<T>? = null,
 ) {
     @GetMapping("\${slack.oauth.install-path:/slack/install}")
-    fun install(request: HttpServletRequest): ResponseEntity<Void> {
+    fun install(request: HttpServletRequest): ResponseEntity<Void> = observations.request("install") {
         val context = contextProvider?.provide(request) ?: Unit
         val url = UriComponentsBuilder.fromUriString("https://slack.com/oauth/v2/authorize")
             .queryParam("client_id", config.credentials.clientId)
@@ -37,7 +39,7 @@ class InstallationEndpoint<T : Any>(
             .queryParam("state", InstallationState.issue(request.session, context))
         config.redirectUri?.let { url.queryParam("redirect_uri", "{callback}") }
         val destination = url.encode().buildAndExpand(mapOf("callback" to config.redirectUri)).toUri()
-        return redirect(destination)
+        redirect(destination)
     }
 
     @Suppress("TooGenericExceptionCaught") // SDK and store failures must not expose codes or credentials.
@@ -47,18 +49,22 @@ class InstallationEndpoint<T : Any>(
         @RequestParam("state", required = false) state: String?,
         session: HttpSession,
         @RequestParam("error", required = false) error: String? = null,
-    ): ResponseEntity<Void> {
+    ): ResponseEntity<Void> = observations.request("oauth_callback") { observation ->
         val context = state?.let { InstallationState.consume(session, it) }
         if (context == null || error != null || code.isNullOrBlank()) {
-            return response(HttpStatus.BAD_REQUEST, config.errorRedirectUrl)
+            val declined = context != null && error == "access_denied"
+            observation.outcome = if (declined) "declined" else "rejected"
+            return@request response(HttpStatus.BAD_REQUEST, config.errorRedirectUrl)
         }
-        return try {
+        try {
             val installation = obtainOauthAccess(code)
+            observations.describe(observation, installation)
             installationStore.save(installation)
             @Suppress("UNCHECKED_CAST") // Issued by this endpoint and consumed once in the same session.
             notifyHandlers(installation, context as T)
             response(HttpStatus.OK, config.successRedirectUrl)
         } catch (failure: Exception) {
+            observation.outcome = "failure"
             LOG.error("Slack installation failed with {}", failure.javaClass.name)
             response(HttpStatus.BAD_GATEWAY, config.errorRedirectUrl)
         }
@@ -68,7 +74,7 @@ class InstallationEndpoint<T : Any>(
     private fun notifyHandlers(installation: Installation, context: T) {
         for (handler in installationHandlers) {
             try {
-                handler.onInstallation(installation, context)
+                observations.handler("installation", handler) { handler.onInstallation(installation, context) }
             } catch (failure: Exception) {
                 LOG.error("Installation handler failed with {}", failure.javaClass.name)
             }

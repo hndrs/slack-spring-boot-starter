@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import com.slack.api.util.json.GsonFactory
 import io.hndrs.slack.broker.SlackContext
 import io.hndrs.slack.broker.SlackInterceptor
+import io.hndrs.slack.broker.SlackObservations
 import io.hndrs.slack.broker.dispatch
 import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.installation.resolveChecked
@@ -31,6 +32,7 @@ class InteractiveComponentBroker(
     private val submissions: Set<ViewSubmissionReceiver> = emptySet(),
     private val gson: Gson = GsonFactory.createSnakeCase(),
     private val interceptors: List<SlackInterceptor> = emptyList(),
+    private val observations: SlackObservations = SlackObservations(),
 ) {
 
     /**
@@ -42,15 +44,19 @@ class InteractiveComponentBroker(
         consumes = [MediaType.APPLICATION_FORM_URLENCODED_VALUE],
         produces = [MediaType.APPLICATION_JSON_VALUE]
     )
-    fun receiveCommand(@InteractivePayload payloadJson: String, @RequestHeader headers: HttpHeaders) {
+    fun receiveCommand(@InteractivePayload payloadJson: String, @RequestHeader headers: HttpHeaders) = observations.request("interaction", headers) { request ->
         val payload = gson.fromJson(payloadJson, Payload::class.java)
         val workspace = this.resolver.resolveChecked(payload.team.id)
 
+        val unmatched: () -> Unit = { request.outcome = "unmatched" }
         when (payload.type) {
             BlockActionPayload.TYPE -> {
                 val blockActionPayload = gson.fromJson(payloadJson, BlockActionPayload::class.java)
+                observations.describe(request, blockActionPayload)
                 interceptors.intercept(SlackContext(workspace.team.id, blockActionPayload, headers)) {
-                    blockActionReceivers.dispatch(workspace, supports = { it.supports(blockActionPayload) }) {
+                    blockActionReceivers.dispatch(
+                        workspace, observations, "block_actions", supports = { it.supports(blockActionPayload) }, onNoMatch = unmatched,
+                    ) {
                         it.onBlockAction(blockActionPayload, headers, workspace)
                     }
                 }
@@ -58,8 +64,11 @@ class InteractiveComponentBroker(
 
             ViewClosedPayload.TYPE -> {
                 val viewClosedPayload = gson.fromJson(payloadJson, ViewClosedPayload::class.java)
+                observations.describe(request, viewClosedPayload)
                 interceptors.intercept(SlackContext(workspace.team.id, viewClosedPayload, headers)) {
-                    viewClosedReceivers.dispatch(workspace, supports = { it.supports(viewClosedPayload) }) {
+                    viewClosedReceivers.dispatch(
+                        workspace, observations, "view_closed", supports = { it.supports(viewClosedPayload) }, onNoMatch = unmatched,
+                    ) {
                         it.onViewClosed(viewClosedPayload, headers, workspace)
                     }
                 }
@@ -67,14 +76,20 @@ class InteractiveComponentBroker(
 
             "view_submission" -> {
                 val submission = gson.fromJson(payloadJson, ViewSubmissionPayload::class.java)
+                observations.describe(request, submission)
                 interceptors.intercept(SlackContext(workspace.team.id, submission, headers)) {
-                    submissions.dispatch(workspace, supports = { it.supports(submission) }) {
+                    submissions.dispatch(
+                        workspace, observations, "view_submission", supports = { it.supports(submission) }, onNoMatch = unmatched,
+                    ) {
                         it.onViewSubmission(submission, headers, workspace)
                     }
                 }
             }
 
-            else -> LOG.error("Interactive Payload type `{}` not implemented", payload.type)
+            else -> {
+                request.outcome = "unsupported"
+                LOG.error("Interactive Payload type `{}` not implemented", payload.type)
+            }
         }
     }
 

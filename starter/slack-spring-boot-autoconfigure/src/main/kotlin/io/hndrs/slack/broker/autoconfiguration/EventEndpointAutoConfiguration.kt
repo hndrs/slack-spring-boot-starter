@@ -1,6 +1,7 @@
 package io.hndrs.slack.broker.autoconfiguration
 
 import io.hndrs.slack.broker.SlackInterceptor
+import io.hndrs.slack.broker.SlackObservations
 import io.hndrs.slack.broker.autoconfiguration.credentials.SlackSigningSecret
 import io.hndrs.slack.broker.event.http.EventArgumentResolver
 import io.hndrs.slack.broker.event.http.EventEndpoint
@@ -38,11 +39,12 @@ open class EventEndpointAutoConfiguration(
     @Bean
     @ConditionalOnMissingBean
     open fun eventEndpoint(
+        observations: SlackObservations,
         registry: SlackHandlerRegistry,
         interceptors: List<SlackInterceptor>,
         resolver: SlackWorkspaceResolver,
         eventStore: EventStore,
     ): EventEndpoint {
-        return EventEndpoint(registry.events, resolver, eventStore, interceptors)
+        return EventEndpoint(registry.events, resolver, eventStore, interceptors, observations)
     }
 }

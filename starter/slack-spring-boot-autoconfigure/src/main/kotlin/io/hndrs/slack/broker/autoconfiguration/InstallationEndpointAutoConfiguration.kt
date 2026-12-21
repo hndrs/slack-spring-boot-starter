@@ -1,7 +1,9 @@
 package io.hndrs.slack.broker.autoconfiguration
 
 import com.slack.api.Slack
+import io.hndrs.slack.broker.SlackObservations
 import io.hndrs.slack.broker.credentials.OAuthCredentialsProvider
+import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.installation.InstallationContextProvider
 import io.hndrs.slack.broker.installation.InstallationEndpoint
 import io.hndrs.slack.broker.installation.InstallationHandler
@@ -29,6 +31,7 @@ open class InstallationEndpointAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     open fun installationBroker(
+        observations: SlackObservations,
         installationHandlers: List<InstallationHandler<*>>,
         beans: ConfigurableListableBeanFactory,
         installationStore: InstallationStore,
@@ -53,6 +56,7 @@ open class InstallationEndpointAutoConfiguration {
                 properties.errorRedirectUrl,
             ),
             slackClient,
+            observations,
             contextProvider,
         )
     }
@@ -77,8 +81,11 @@ open class InstallationEndpointAutoConfiguration {
         provided: ResolvableType?,
     ): InstallationHandler<Any> {
         if (required.resolve() == Unit::class.java) {
-            return InstallationHandler { installation, _ ->
-                (handler as InstallationHandler<Unit>).onInstallation(installation, Unit)
+            return object : InstallationHandler<Any>, NamedSlackHandler {
+                override val observationName = handler.javaClass.name.substringBefore('/')
+                override fun onInstallation(installation: Installation, context: Any) {
+                    (handler as InstallationHandler<Unit>).onInstallation(installation, Unit)
+                }
             }
         }
         require(provided != null && required.isAssignableFrom(provided)) {

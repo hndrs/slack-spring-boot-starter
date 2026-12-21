@@ -240,6 +240,66 @@ Spring runs interceptors in order after workspace resolution and before matching
 
 Each interceptor that returned `true` receives `afterCompletion(context, exception)` in reverse order. The exception is null on success, a later veto or a handled failure. Completion errors are logged and do not change the acknowledgement. Completion covers synchronous dispatch only.
 
+## Observability
+
+The starter uses your application's Micrometer `ObservationRegistry`. Add `org.springframework.boot:spring-boot-starter-actuator` to get Spring Boot's metrics integration. Without a registry the starter skips instrumentation. Set `slack.observability.enabled=false` to turn off Slack observations while keeping the rest of your application's telemetry.
+
+| Timer | What it measures | Useful tags |
+| --- | --- | --- |
+| `slack.acknowledgement` | MVC handling of commands, events and interactions, including signature verification and response rendering | `type`, `retry`, `outcome` |
+| `slack.request` | Processing a command, event callback, interaction, installation start or OAuth callback | `type`, `outcome` |
+| `slack.handler` | One invocation of a matching handler, including unknown-command and post-installation hooks | `type`, `handler`, `outcome` |
+
+Use timer counts for throughput and errors. For example, divide `slack.handler` counts with `outcome=failure` by all invocations of the same handler. A best-effort handler can fail even when the acknowledgement succeeds. With a tracing bridge configured, handler observations run within the request observation.
+
+- **Acknowledgements** use `success` for HTTP 2xx and `failure` otherwise. The `retry` tag records whether the request included `X-Slack-Retry-Num`. Allow for network latency and time spent in filters when assessing Slack's [delivery deadline](https://docs.slack.dev/apis/events-api/).
+- **Deliveries** can be `success`, `failure`, `unmatched`, `unsupported` or `duplicate`. An event retry that succeeds after a failure counts as a successful delivery. A replay skipped by the event store counts as a duplicate and runs no handlers. URL verification challenges and invalid signatures only contribute to acknowledgement timing.
+- **OAuth** uses `type=install` and `type=oauth_callback`. A callback can succeed, fail, be declined by the user (`declined`) or fail validation (`rejected`). A failed post-installation hook leaves a successful grant intact.
+- **Handler names** come from registered bean methods or handler classes. Slack payloads, workspace IDs, credentials and raw retry values are excluded from metric tags.
+
+### Tracing
+
+With a Micrometer tracing bridge configured, a synchronous delivery to an annotated handler can produce the following trace.
+
+```text
+HTTP POST /events
+└── slack.acknowledgement
+    └── slack.event app_mention
+        └── slack.handler mentions.onMention
+```
+
+The HTTP span comes from Spring MVC instrumentation. Only registered annotation values contribute to operation names. Unregistered commands and events use generic names. Each matching handler gets its own span. A best-effort handler failure marks that span as failed even when Slack receives HTTP 200. The starter redacts exception messages on its own spans.
+
+Look for `slack.retry.received`, `slack.event.duplicate`, `slack.handler.unmatched` and `slack.installation.declined` on request spans. Valid retry numbers and recognized retry reasons are trace attributes. A duplicate delivery has no handler span.
+
+To correlate deliveries by Slack identifiers, set `slack.observability.include-identifiers=true`. This opts into `slack.team.id`, `slack.user.id`, `slack.channel.id` and `slack.event.id` when available. They are high-cardinality attributes excluded from the default meter tags. Leave the setting off if your tracing backend should not receive these identifiers.
+
+### Customize observations
+
+The acknowledgement timer records MVC duration. Choose latency targets in your application or monitoring backend. For example, to publish two histogram buckets with Spring Boot, set the following property.
+
+```properties
+management.metrics.distribution.slo.slack.acknowledgement=100ms,700ms
+```
+
+Register a convention bean to customize a single observation. This example adds a status tag and keeps the default acknowledgement tags. The HTTP status becomes available when MVC completes.
+
+```kotlin
+import io.hndrs.slack.broker.observation.SlackAcknowledgementObservationContext
+import io.hndrs.slack.broker.observation.SlackAcknowledgementObservationConvention
+import org.springframework.context.annotation.Bean
+
+@Bean
+fun acknowledgementConvention(): SlackAcknowledgementObservationConvention =
+    object : SlackAcknowledgementObservationConvention() {
+        override fun getLowCardinalityKeyValues(context: SlackAcknowledgementObservationContext) =
+            super.getLowCardinalityKeyValues(context)
+                .and("status", context.status?.toString() ?: "unknown")
+    }
+```
+
+Use `SlackRequestObservationConvention` or `SlackHandlerObservationConvention` to customize request or handler telemetry. Override `getName()` to rename a meter and `getContextualName(context)` to change the span name. `SlackObservationDocumentation` lists each default convention and its tag keys.
+
 ## Workspace user synchronization
 
 Registering a `UserStore` alone makes no Slack API calls. Set `slack.users.synchronization.enabled=true` to fetch the directory after OAuth installation or reinstallation. The default destination is an in-memory store. Supply a custom `UserStore` for persistence or use `slack.store.user.type=file` for local development. The file stores profile data in plaintext.
@@ -258,15 +318,3 @@ slack:
 ```
 
 Inject `io.hndrs.slack.webhook.SlackWebhooks` and call `send("alerts", "Deployment complete")` or pass an SDK `Payload` for Block Kit. Use `respond(command.responseUrl, payload)` only with verified Slack response URLs. Delivery is synchronous. Handle `WebhookDeliveryException` for transport and non-2xx errors. Treat webhook URLs as secrets.
-
-## Migrating from 3.0
-
-- If you relied on automatic user downloads, enable [workspace user synchronization](#workspace-user-synchronization) explicitly.
-- Replace custom `CredentialsProvider` implementations with the [individual providers](#credential-providers). In `~/.slack/credentials`, rename the old `slack_app_*` entries to the `slack.application.*` keys above. Spring application settings and environment variables now override the local file.
-- Replace `SlackClient` and `SpringSlackClient` with the SDK's `Slack` bean and the `slack.methods(workspace)` extension. Replace custom message models with SDK models.
-- Move `SlashCommandReceiver.onReceiveSlashCommand` to `CommandHandler.onSlashCommand` and change the parameter from `SlackCommand` to `SlashCommand`. Replace `EventReceiver` with `EventHandler` and split interactive receivers by payload type.
-- Check Slack's request URLs against the table above. Move `slack.command-endpoint.*` to `slack.commands.*` and `slack.installation-endpoint.*` to `slack.oauth.*`. Enable [managed OAuth](#add-to-slack) with `slack.oauth.enabled=true` and `slack.oauth.scopes`. To keep an existing callback registration at `/installation`, set `slack.oauth.path=/installation`. Link to the install route instead of generating state in application code.
-- Replace `TeamStore` with [`InstallationStore`](#workspace-installations) and rename `slack.store.team.type` to `slack.store.installation.type`. Change command, event and interaction handler parameters from `Team` to `SlackWorkspace`. Read workspace identity from `workspace.team.id` and `workspace.team.name`. Use `InstallationHandler<Unit> { installation, _ -> ... }` for a simple post-installation hook or [provide a typed context](#link-a-slack-workspace-to-a-project).
-- Use the Boot 4 dependency platform and Jackson 3. Applications using Actuator must add it explicitly.
-
-See the [changelog](CHANGELOG.md) for historical releases.

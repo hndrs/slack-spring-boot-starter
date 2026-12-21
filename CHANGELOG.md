@@ -7,6 +7,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Nest Slack request and handler spans under MVC acknowledgement timing. Trace retries, duplicates and unmatched deliveries, with optional Slack identifiers.
+- Add optional Micrometer observations for Slack acknowledgement latency, retries, duplicate events, handler execution and OAuth outcomes. Customize names and tags with Spring convention beans and configure latency targets through Spring Boot.
 - Pass typed metadata from the initiating OAuth request to `InstallationHandler<T>` through an optional `InstallationContextProvider<T>`. Use `InstallationHandler<Unit>` for hooks that always run.
 - Replace `TeamStore` with `InstallationStore`. Separate workspace identity from bot credentials and persist OAuth metadata. Command, event and interaction handlers receive `SlackWorkspace`. OAuth grants use `Installation`, while static tokens and legacy records use `ConfiguredWorkspace`.
 - Add ordered `SlackInterceptor` beans for commands, events and interactive callbacks. Logging no longer counts as a matching command handler.
@@ -27,7 +29,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Support both interface and annotation handlers for commands, events, block actions and modal callbacks.
 - Add a standalone webhook module for incoming webhooks and delayed responses.
 - Verify signed request bytes before parsing, require single-use OAuth state and bound in-memory event deduplication.
-- Migrate publishing to the Maven Central Portal. See the [migration guide](README.md#migrating-from-30).
+- Migrate publishing to the Maven Central Portal.
 
 ## [3.0.0]
 

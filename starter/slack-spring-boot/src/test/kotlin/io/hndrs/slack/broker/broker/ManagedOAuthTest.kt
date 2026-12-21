@@ -4,6 +4,7 @@ import com.slack.api.Slack
 import com.slack.api.methods.MethodsClient
 import com.slack.api.methods.request.oauth.OAuthV2AccessRequest
 import com.slack.api.methods.response.oauth.OAuthV2AccessResponse
+import io.hndrs.slack.broker.TestObservations
 import io.hndrs.slack.broker.credentials.BotCredentials
 import io.hndrs.slack.broker.credentials.OAuthCredentials
 import io.hndrs.slack.broker.installation.Installation
@@ -33,6 +34,7 @@ import org.springframework.web.util.UriComponentsBuilder
 import org.springframework.web.util.UriUtils
 
 class ManagedOAuthTest {
+    private val metrics = TestObservations()
     private val session = MockHttpSession()
     private val teams = InMemoryInstallationStore()
     private val methods = mockk<MethodsClient>()
@@ -41,7 +43,7 @@ class ManagedOAuthTest {
     private val scopes = listOf("commands", "chat:write")
     private val callback = "https://example.org/slack/oauth/callback?app=dev&region=eu"
     private val config = InstallationEndpoint.Config(credentials, scopes, callback, URI("/done"), URI("/failed"))
-    private val endpoint = InstallationEndpoint<Unit>(emptyList(), teams, config, slack)
+    private val endpoint = InstallationEndpoint<Unit>(emptyList(), teams, config, slack, metrics.observations)
     private val mvc = MockMvcBuilders.standaloneSetup(endpoint).build()
 
     private fun start(): String {
@@ -151,6 +153,9 @@ class ManagedOAuthTest {
         val pending = session.getAttribute(key) as InstallationState.Pending
         session.setAttribute(key, pending.copy(expiresAt = Instant.EPOCH))
         assertEquals("/failed", finish(expired))
+        assertEquals(1L, metrics.count("request", "oauth_callback", "declined"))
+        assertEquals(4L, metrics.count("request", "oauth_callback", "rejected"))
+        assertEquals(3L, metrics.count("request", "install", "success"))
         verify(exactly = 0) { slack.methods() }
     }
 
@@ -158,7 +163,9 @@ class ManagedOAuthTest {
     fun registeredCallbackCanBeUsedWithoutExplicitRedirects() {
         val contexts = mutableListOf<Unit>()
         val handler = InstallationHandler<Unit> { _, context -> contexts.add(context) }
-        val minimal = InstallationEndpoint(listOf(handler), teams, InstallationEndpoint.Config(credentials, scopes), slack)
+        val minimal = InstallationEndpoint(
+            listOf(handler), teams, InstallationEndpoint.Config(credentials, scopes), slack, metrics.observations,
+        )
         assertFalse(minimal.install(MockHttpServletRequest()).headers.location.toString().contains("redirect_uri"))
         assertEquals(400, minimal.onInstall("code", null, session).statusCode.value())
         val request = slot<OAuthV2AccessRequest>()
@@ -177,6 +184,9 @@ class ManagedOAuthTest {
         response.accessToken = " "
         assertEquals(502, minimal.onInstall("code", InstallationState.issue(session), session).statusCode.value())
         assertEquals("token", teams.findByTeamId("T1")!!.credentials.accessToken)
+        assertEquals(1L, metrics.count("request", "oauth_callback", "success"))
+        assertEquals(1L, metrics.count("request", "oauth_callback", "failure"))
+        assertEquals(1L, metrics.count("handler", "installation", "success"))
     }
 
     @Test
