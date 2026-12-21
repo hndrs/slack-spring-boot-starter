@@ -1,8 +1,28 @@
-# Slack Spring Boot Starter
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/slack-spring-boot-dark.svg">
+    <img src="docs/slack-spring-boot-light.svg" width="220" alt="Slack Spring Boot Starter">
+  </picture>
+</h1>
 
-Build a Slack app with Spring MVC and the official Slack Java SDK. The 4.0 development branch targets Spring Boot 4.2 and Java 17+. The latest published version is 3.0.0.
+<p align="center">
+  <strong>Build Slack apps the Spring Boot way.</strong>
+</p>
 
-## Try the development version
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#credential-providers">Configuration</a> ·
+  <a href="#http-endpoints">Endpoints</a> ·
+  <a href="#handler-contracts">Handlers</a> ·
+  <a href="samples/slack-spring-boot-starter-sample/src/main/kotlin/io/hndrs/slack/sample">Examples</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+Handle Slack commands, events and interactive components with Spring MVC and the official Slack Java SDK. Register handlers with annotations or interfaces.
+
+## Quick start
+
+The 4.0 development version targets Spring Boot 4.2 and Java 17+. The latest published release is 3.0.0.
 
 Run `./gradlew check publishToMavenLocal` and add `mavenLocal()` to your consumer's repositories.
 
