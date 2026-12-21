@@ -2,6 +2,7 @@ package io.hndrs.slack.broker.event.http
 
 import io.hndrs.slack.broker.SlackContext
 import io.hndrs.slack.broker.SlackInterceptor
+import io.hndrs.slack.broker.SlackObservations
 import io.hndrs.slack.broker.dispatch
 import io.hndrs.slack.broker.event.EventHandler
 import io.hndrs.slack.broker.event.EventRequest
@@ -37,6 +38,7 @@ class EventEndpoint(
     private val resolver: SlackWorkspaceResolver,
     private val eventStore: EventStore,
     private val interceptors: List<SlackInterceptor> = emptyList(),
+    private val observations: SlackObservations = SlackObservations(),
 ) {
 
     /**
@@ -54,8 +56,15 @@ class EventEndpoint(
         }
         if (event is SlackEvent) {
             try {
-                eventStore.process(event) {
-                    invoke(event, headers, resolver.resolveChecked(event.teamId))
+                observations.request("event") { request ->
+                    var delivered = false
+                    eventStore.process(event) {
+                        delivered = true
+                        invoke(event, headers, resolver.resolveChecked(event.teamId)) {
+                            request.outcome = "unmatched"
+                        }
+                    }
+                    if (!delivered) request.outcome = "duplicate"
                 }
             } catch (failure: Exception) {
                 throw EventDeliveryException(failure)
@@ -72,13 +81,14 @@ class EventEndpoint(
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
     }
 
-    private fun invoke(event: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) {
+    private fun invoke(event: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace, onNoMatch: () -> Unit) {
         interceptors.intercept(SlackContext(workspace.team.id, event, headers)) {
             handlers.dispatch(
-                workspace,
+                workspace, observations, "event",
                 supports = { it.supportsEvent(event) },
                 order = EventHandler::order,
                 propagate = EventHandler::shouldThrowException,
+                onNoMatch = onNoMatch,
             ) { it.onReceiveEvent(event, headers, workspace) }
         }
     }

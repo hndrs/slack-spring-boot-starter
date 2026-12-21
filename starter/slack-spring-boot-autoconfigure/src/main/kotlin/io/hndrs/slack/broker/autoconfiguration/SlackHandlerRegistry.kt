@@ -32,6 +32,10 @@ import org.springframework.core.annotation.Order
 import org.springframework.http.HttpHeaders
 import org.springframework.util.ReflectionUtils
 
+internal interface NamedSlackHandler {
+    val observationName: String
+}
+
 /** Adapt mapped methods once at startup. Always invoke through the Spring bean, including proxies. */
 class SlackHandlerRegistry(
     private val beans: ConfigurableListableBeanFactory,
@@ -90,7 +94,10 @@ class SlackHandlerRegistry(
         val payload = mappings.getValue(mapping.annotationClass)
         validate(method, payload)
         val requiresGrant = Installation::class.java in method.parameterTypes
-        val matcher = WorkspaceMatcher { !requiresGrant || it is Installation }
+        abstract class MappedHandler : NamedSlackHandler, WorkspaceMatcher {
+            override val observationName = "$name.${method.name}"
+            override fun supportsWorkspace(workspace: SlackWorkspace) = !requiresGrant || workspace is Installation
+        }
         // Resolve lazy beans only when a matching request arrives, retaining Spring advice.
         val target by lazy {
             val bean = beans.getBean(name)
@@ -107,32 +114,32 @@ class SlackHandlerRegistry(
         when (mapping) {
             is SlackCommand -> {
                 require(mapping.value.startsWith("/") && mapping.value.length > 1) { "Invalid command on $method" }
-                commands += object : CommandHandler, WorkspaceMatcher by matcher {
+                commands += object : MappedHandler(), CommandHandler {
                     override fun supportsCommand(slashCommand: SlashCommand) = slashCommand.command == mapping.value
                     override fun order() = priority
                     override fun onSlashCommand(slashCommand: SlashCommand, headers: HttpHeaders, workspace: SlackWorkspace) =
                         invoke(slashCommand, headers, workspace)
                 }
             }
-            is EventMapping -> events += object : EventHandler, WorkspaceMatcher by matcher {
+            is EventMapping -> events += object : MappedHandler(), EventHandler {
                 override fun supportsEvent(slackEvent: SlackEvent) = slackEvent.event["type"] == mapping.value
                 override fun order() = priority
                 override fun onReceiveEvent(slackEvent: SlackEvent, headers: HttpHeaders, workspace: SlackWorkspace) =
                     invoke(slackEvent, headers, workspace)
             }
-            is SlackAction -> actions += object : BlockActionReceiver, Ordered, WorkspaceMatcher by matcher {
+            is SlackAction -> actions += object : MappedHandler(), BlockActionReceiver, Ordered {
                 override fun getOrder() = priority
                 override fun supports(payload: BlockActionPayload) = payload.actions.orEmpty().any { it.actionId == mapping.value }
                 override fun onBlockAction(payload: BlockActionPayload, headers: HttpHeaders, workspace: SlackWorkspace) =
                     invoke(payload, headers, workspace)
             }
-            is SlackViewSubmission -> submissions += object : ViewSubmissionReceiver, Ordered, WorkspaceMatcher by matcher {
+            is SlackViewSubmission -> submissions += object : MappedHandler(), ViewSubmissionReceiver, Ordered {
                 override fun getOrder() = priority
                 override fun supports(payload: ViewSubmissionPayload) = payload.view.callbackId == mapping.value
                 override fun onViewSubmission(payload: ViewSubmissionPayload, headers: HttpHeaders, workspace: SlackWorkspace) =
                     invoke(payload, headers, workspace)
             }
-            is SlackViewClosed -> closed += object : ViewClosedReceiver, Ordered, WorkspaceMatcher by matcher {
+            is SlackViewClosed -> closed += object : MappedHandler(), ViewClosedReceiver, Ordered {
                 override fun getOrder() = priority
                 override fun supports(payload: ViewClosedPayload) = payload.view.callbackId == mapping.value
                 override fun onViewClosed(payload: ViewClosedPayload, headers: HttpHeaders, workspace: SlackWorkspace) =

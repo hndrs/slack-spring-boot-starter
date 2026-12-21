@@ -4,7 +4,7 @@ dependencies {
 
     compileOnly("org.springframework.boot:spring-boot-starter-logging")
     compileOnly("org.springframework.boot:spring-boot-starter-webmvc")
-    compileOnly("io.micrometer:micrometer-core")
+    api("io.micrometer:micrometer-observation")
 
     implementation("commons-codec:commons-codec:1.21.0")
     implementation("commons-io:commons-io:2.21.0")

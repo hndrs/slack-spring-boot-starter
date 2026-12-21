@@ -2,6 +2,7 @@ package io.hndrs.slack.broker.command
 
 import io.hndrs.slack.broker.SlackContext
 import io.hndrs.slack.broker.SlackInterceptor
+import io.hndrs.slack.broker.SlackObservations
 import io.hndrs.slack.broker.dispatch
 import io.hndrs.slack.broker.installation.SlackWorkspaceResolver
 import io.hndrs.slack.broker.installation.resolveChecked
@@ -24,6 +25,7 @@ class CommandEndpoint(
     private val resolver: SlackWorkspaceResolver,
     private val unknownCommandHandler: UnknownCommandHandler? = null,
     private val interceptors: List<SlackInterceptor> = emptyList(),
+    private val observations: SlackObservations = SlackObservations(),
 ) {
 
     /**
@@ -35,15 +37,20 @@ class CommandEndpoint(
         consumes = ["application/x-www-form-urlencoded"],
         produces = [MediaType.APPLICATION_JSON_VALUE]
     )
-    fun receiveCommand(@Command slashCommand: SlashCommand, @RequestHeader headers: HttpHeaders) {
+    fun receiveCommand(@Command slashCommand: SlashCommand, @RequestHeader headers: HttpHeaders) = observations.request("command") { request ->
         val workspace = this.resolver.resolveChecked(slashCommand.teamId)
         interceptors.intercept(SlackContext(workspace.team.id, slashCommand, headers)) {
             slackCommandReceivers.dispatch(
-                workspace,
+                workspace, observations, "command",
                 supports = { it.supportsCommand(slashCommand) },
                 order = CommandHandler::order,
                 propagate = CommandHandler::shouldThrowException,
-                onNoMatch = { unknownCommandHandler?.onUnknownCommand(slashCommand, headers, workspace) },
+                onNoMatch = {
+                    request.outcome = "unmatched"
+                    unknownCommandHandler?.let { handler ->
+                        observations.handler("unknown_command", handler) { handler.onUnknownCommand(slashCommand, headers, workspace) }
+                    }
+                },
             ) { it.onSlashCommand(slashCommand, headers, workspace) }
         }
     }

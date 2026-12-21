@@ -8,6 +8,8 @@ import org.springframework.core.Ordered
 @Suppress("TooGenericExceptionCaught") // Handler implementations decide which failures should stop dispatch.
 internal fun <H : Any> Iterable<H>.dispatch(
     workspace: SlackWorkspace,
+    observations: SlackObservations,
+    type: String,
     supports: (H) -> Boolean,
     order: (H) -> Int = { (it as? Ordered)?.order ?: Ordered.HIGHEST_PRECEDENCE },
     propagate: (H, Exception) -> Boolean = { _, _ -> true },
@@ -18,7 +20,7 @@ internal fun <H : Any> Iterable<H>.dispatch(
     if (matches.isEmpty()) onNoMatch()
     for (handler in matches) {
         try {
-            invoke(handler)
+            observations.handler(type, handler) { invoke(handler) }
         } catch (error: Exception) {
             if (propagate(handler, error)) throw error
             LoggerFactory.getLogger(handler.javaClass).warn("Slack handler failed with {}", error.javaClass.name)

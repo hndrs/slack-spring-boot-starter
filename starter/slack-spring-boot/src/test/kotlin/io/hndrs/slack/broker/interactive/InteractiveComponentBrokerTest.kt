@@ -3,6 +3,7 @@ package io.hndrs.slack.broker.interactive
 import com.slack.api.util.json.GsonFactory
 import io.hndrs.slack.broker.SlackContext
 import io.hndrs.slack.broker.SlackInterceptor
+import io.hndrs.slack.broker.TestObservations
 import io.hndrs.slack.broker.extensions.sample
 import io.hndrs.slack.broker.installation.Installation
 import io.hndrs.slack.broker.installation.SlackWorkspace
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.http.HttpHeaders
 
 class InteractiveComponentBrokerTest {
+    private val metrics = TestObservations()
 
     private val workspace = Installation.sample()
     private val testBlockAction = TestBlockAction()
@@ -28,6 +30,7 @@ class InteractiveComponentBrokerTest {
 
     private val underTest: InteractiveComponentBroker = InteractiveComponentBroker(
         blockActionReceivers = setOf(testBlockAction),
+        observations = metrics.observations,
         viewClosedReceivers = setOf(testViewClosed),
         resolver = { workspace },
         interceptors = listOf(interceptor),
@@ -53,6 +56,8 @@ class InteractiveComponentBrokerTest {
 
         (received.single() is BlockActionPayload) shouldBe true
         testBlockAction.executed shouldBe true
+        metrics.count("request", "interaction", "success") shouldBe 1L
+        metrics.count("handler", "block_actions", "success") shouldBe 1L
     }
 
     @Test
